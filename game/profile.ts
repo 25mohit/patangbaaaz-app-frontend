@@ -23,6 +23,8 @@ export interface Profile {
   lastReward: string | null;
 }
 export interface ProfileAdapter {
+  select(user?: string): void;
+  scope(): string | null;
   read(): Profile;
   update(change: (current: Profile) => Profile): void;
   subscribe(listener: () => void): () => void;
@@ -86,21 +88,43 @@ function parse(raw: string | null): Profile {
     return starter;
   }
 }
+let selectedScope: string | null = null;
+let activeKey = saveKey;
 let current = starter,
   hydrated = false;
 const listeners = new Set<() => void>();
 function reload() {
   try {
-    current = parse(localStorage.getItem(saveKey));
+    current = parse(localStorage.getItem(activeKey));
   } catch {}
 }
 function storageEvent(e: StorageEvent) {
-  if (e.key === saveKey || e.key === null) {
+  if (e.key === activeKey || e.key === null) {
     reload();
     listeners.forEach((fn) => fn());
   }
 }
 export const profiles: ProfileAdapter = {
+  scope: () => selectedScope,
+  select(user) {
+    selectedScope = user ?? "";
+    activeKey = user ? saveKey + "." + user : saveKey;
+    try {
+      const legacy = localStorage.getItem(saveKey);
+      if (
+        user &&
+        legacy &&
+        !localStorage.getItem(activeKey) &&
+        !localStorage.getItem(saveKey + ".migrated")
+      ) {
+        localStorage.setItem(activeKey, legacy);
+        localStorage.setItem(saveKey + ".migrated", user);
+      }
+    } catch {}
+    reload();
+    hydrated = true;
+    listeners.forEach((fn) => fn());
+  },
   read() {
     if (typeof window !== "undefined" && !hydrated) {
       reload();
@@ -113,7 +137,7 @@ export const profiles: ProfileAdapter = {
     if (next === current) return;
     current = next;
     try {
-      localStorage.setItem(saveKey, JSON.stringify(next));
+      localStorage.setItem(activeKey, JSON.stringify(next));
     } catch {}
     listeners.forEach((fn) => fn());
   },

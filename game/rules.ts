@@ -1,4 +1,5 @@
 import { areaIndex, type Location, type Mode } from "./catalog";
+import { duelPrizes, type Level } from "./rewards";
 export type FlightMode = Mode | "guide";
 export type Axis = -1 | 0 | 1;
 export interface FlightInput {
@@ -19,6 +20,7 @@ export interface Flyer extends Point {
 export interface MatchSpec {
   id: string;
   mode: FlightMode;
+  level?: Level;
   location: Location;
 }
 export interface MatchState {
@@ -44,7 +46,7 @@ export const anchors = {
 export const band = [0.47, 0.75] as const;
 const clamp = (n: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, n));
-const flyer = (x: number, y: number, tension: number): Flyer => ({
+export const flyer = (x: number, y: number, tension: number): Flyer => ({
   x,
   y,
   vx: 0,
@@ -78,7 +80,12 @@ export function windAt(location: Location, t: number) {
     Math.sin(t * 0.59 + i) * 0.14
   );
 }
-function intersection(a: Point, b: Point, c: Point, d: Point): Point | null {
+export function intersection(
+  a: Point,
+  b: Point,
+  c: Point,
+  d: Point,
+): Point | null {
   const rx = b.x - a.x,
     ry = b.y - a.y,
     sx = d.x - c.x,
@@ -91,7 +98,7 @@ function intersection(a: Point, b: Point, c: Point, d: Point): Point | null {
     ? { x: a.x + u * rx, y: a.y + u * ry }
     : null;
 }
-function fly(
+export function fly(
   k: Flyer,
   steer: number,
   line: number,
@@ -126,16 +133,29 @@ function fly(
 export function botInput(s: MatchState) {
   const guide = s.spec.mode === "guide";
   const target = guide ? 0.41 : 0.37 + 0.2 * Math.sin(s.time * 0.32 + 0.6);
+  const strength =
+    s.spec.level === "hard" ? 1 : s.spec.level === "medium" ? 0.5 : 0;
   const desired = guide ? 0.34 : 0.52 + 0.3 * Math.sin(s.time * 0.72 + 1.9);
   return {
-    steer: clamp((target - s.rival.x) * 7, -1, 1),
-    line: clamp((desired - s.rival.tension) * 6, -1, 1),
+    steer: clamp(
+      (target + strength * (s.player.x - target) * 0.65 - s.rival.x) *
+        (5 + strength * 5),
+      -1,
+      1,
+    ),
+    line: clamp(
+      (desired + strength * (0.62 - desired) * 0.92 - s.rival.tension) * 6,
+      -1,
+      1,
+    ),
   };
 }
 export const timed = (mode: FlightMode) =>
   mode === "duel" || mode === "preview";
 export const payout = (s: MatchState) =>
-  s.finished && s.spec.mode === "duel" ? 10 + 5 * s.cuts : 0;
+  s.finished && s.spec.mode === "duel" && s.scores[0] > s.scores[1]
+    ? duelPrizes[s.spec.level ?? "easy"]
+    : 0;
 export function advance(
   s: MatchState,
   input: FlightInput,
@@ -168,7 +188,15 @@ export function advance(
   for (const k of [player, rival]) {
     if (!cross || k.tension < band[0]) k.progress = 0;
     else if (k.tension <= band[1])
-      k.progress += dt / (k === player ? 1.35 : 1.8);
+      k.progress +=
+        dt /
+        (k === player
+          ? 1.35
+          : s.spec.level === "hard"
+            ? 1.2
+            : s.spec.level === "medium"
+              ? 1.5
+              : 1.8);
     else k.progress = Math.max(0, k.progress - dt * 0.5);
   }
   const next: MatchState = {
@@ -222,33 +250,3 @@ export function localMatch(spec: MatchSpec): MatchTransport {
     },
   };
 }
-export const sampleCode = "PATANG";
-export interface Room {
-  code: string;
-  role: "host" | "guest";
-  ready: boolean;
-  simulatedReady: true;
-  state: "lobby" | "ready" | "playing";
-}
-export interface RoomAdapter {
-  create(): Room;
-  join(code: string): Room | null;
-  ready(room: Room): Room;
-  launch(room: Room): Room;
-}
-export const rooms: RoomAdapter = {
-  create: () => ({
-    code: sampleCode,
-    role: "host",
-    ready: false,
-    simulatedReady: true,
-    state: "lobby",
-  }),
-  join(code) {
-    return code.trim().toUpperCase() === sampleCode
-      ? { ...this.create(), role: "guest" }
-      : null;
-  },
-  ready: (r) => ({ ...r, ready: !r.ready, state: r.ready ? "lobby" : "ready" }),
-  launch: (r) => (r.ready ? { ...r, state: "playing" } : r),
-};

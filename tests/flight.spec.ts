@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./member";
 const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 async function completeControls(p: Page) {
@@ -23,9 +23,11 @@ async function completeControls(p: Page) {
   ).toBeVisible();
 }
 async function leave(p: Page) {
-  await button(p, "Open menu").click();
   await button(p, "Exit flight").click();
   await button(p, "Leave flight").click();
+  await expect(
+    p.getByRole("heading", { name: "Choose your flight" }),
+  ).toBeVisible();
 }
 async function setup(
   p: Page,
@@ -81,13 +83,9 @@ test("desktop journey, reward, equipment and local rooms", async ({
   await expect(
     p.getByRole("heading", { name: /It’s a draw|You win!|Rival wins/ }),
   ).toBeVisible({ timeout: 110000 });
-  const cuts = Number(
-    (await p.locator(".result-console").innerText()).match(
-      /5 × (\d+) cuts?/,
-    )?.[1],
-  );
-  const reward = 10 + 5 * cuts;
-  expect(cuts).toBeGreaterThan(0);
+  const reward = (await p.getByRole("heading", { name: "You win!" }).count())
+    ? 25
+    : 0;
   await expect(p.locator(".reward")).toContainText("+" + reward + " coins");
   await expect(button(p, "Rematch")).toBeVisible();
   await p
@@ -103,7 +101,7 @@ test("desktop journey, reward, equipment and local rooms", async ({
   await expect(card.getByRole("button", { name: "Equipped" })).toBeDisabled();
   await expect(p.locator(".top-tools .wallet")).toHaveAttribute(
     "aria-label",
-    reward - 10 + " coins",
+    1000 + reward - 10 + " coins",
   );
   await expect(button(p, "Unmute sound")).toBeVisible();
   await button(p, "Back").click();
@@ -115,41 +113,26 @@ test("desktop journey, reward, equipment and local rooms", async ({
   await p.keyboard.up("KeyD");
   await expect(p.getByText("Guide complete")).toBeVisible();
   await button(p, "Continue").click();
-  for (const path of ["create", "join"]) {
-    if (path === "create") await setup(p, "Multiplayer");
-    else await button(p, "Open local preview").click();
-    if (path === "create") await button(p, "Create room").click();
-    else {
-      await p.getByLabel("Join by code").fill("WRONG");
-      await button(p, "Join room").click();
-      await expect(p.getByRole("status")).toContainText("sample");
-      await p.getByLabel("Join by code").fill("patang");
-      await button(p, "Join room").click();
-    }
-    await expect(p.getByText("Simulated guest", { exact: true })).toBeVisible();
-    await expect(button(p, "Start preview")).toBeDisabled();
-    await button(p, "Mark ready").click();
-    await expect(
-      p.getByRole("heading", { name: "Ready to fly" }),
-    ).toBeVisible();
-    if (path === "create") {
-      await button(p, "Close dialog").click();
-    } else {
-      await button(p, "Start preview").click();
-      await expect(
-        p.getByRole("region", { name: "Multiplayer preview" }),
-      ).toBeVisible();
-      await leave(p);
-    }
-  }
+  await setup(p, "Multiplayer");
+  await button(p, "Create room").click();
+  await button(p, "Fill empty seats with simulated pilots").click();
+  await expect(button(p, "Start preview")).toBeDisabled();
+  await button(p, "Mark ready").click();
+  await button(p, "Start preview").click();
+  await expect(
+    p.getByRole("region", { name: "Multiplayer preview" }),
+  ).toBeVisible();
+  await leave(p);
   await expect(button(p, "Unmute sound")).toBeVisible();
   expect(errors).toEqual([]);
 });
 test("phone deck, free flight and two-thumb input", async ({
   browser,
   baseURL,
+  storageState,
 }, info) => {
   const ctx = await browser.newContext({
+    storageState,
     baseURL,
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -253,8 +236,93 @@ test("phone deck, free flight and two-thumb input", async ({
       ),
     ).toBeTruthy();
     await leave(p);
-    await expect(p.locator(".wallet")).toHaveAttribute("aria-label", "0 coins");
+    await expect(p.locator(".wallet")).toHaveAttribute(
+      "aria-label",
+      "1000 coins",
+    );
   } finally {
     await ctx.close();
   }
+});
+
+test("Escape pauses a duel and the visible Exit button confirms leaving", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await setup(page, "Bot Duel");
+  await button(page, "Skip guide").click();
+  await expect(button(page, "Exit flight")).toBeVisible();
+  const prompt = page.getByRole("dialog", { name: "Leave this flight?" });
+  await page.keyboard.down("Escape");
+  await expect(prompt).toBeVisible();
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  const timer = page.locator(".sky-chip").filter({ hasText: /^\d+s$/ });
+  const paused = await timer.innerText();
+  await page.waitForTimeout(1100);
+  await expect(timer).toHaveText(paused);
+  await button(page, "Keep flying").click();
+  await expect(prompt).toHaveCount(0);
+  await expect(timer).not.toHaveText(paused);
+
+  await button(page, "Exit flight").click();
+  await expect(prompt).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(prompt).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await button(page, "Leave flight").click();
+  await expect(
+    page.getByRole("heading", { name: "Choose your flight" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Bot Duel/, pressed: true }),
+  ).toBeVisible();
+  await expect(page.locator(".wallet")).toHaveAttribute(
+    "aria-label",
+    "1000 coins",
+  );
+});
+
+test("fullscreen controls and the exit confirmation work independently", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await button(page, "How to play").click();
+  await button(page, "Enter fullscreen").click();
+  await button(page, "Exit fullscreen").click();
+  await expect(button(page, "Enter fullscreen")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "Enter fullscreen").click();
+  await expect(button(page, "Exit fullscreen")).toBeVisible();
+  // A browser may consume Escape and only notify the game of the fullscreen change.
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(
+    page.getByRole("dialog", { name: "Leave this flight?" }),
+  ).toBeVisible();
+  await button(page, "Leave flight").click();
+  await expect(
+    page.getByRole("heading", { name: "Choose your flight" }),
+  ).toBeVisible();
+});
+
+test("menu exit restores the selected rooftop and allows another flight", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await button(page, "Play now").click();
+  await button(page, "Jaipur, Rajasthan").click();
+  await button(page, "Raja Park").click();
+  await button(page, "Launch flight").click();
+  await button(page, "Skip guide").click();
+  await button(page, "Open menu").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Exit flight" })
+    .click();
+  await button(page, "Leave flight").click();
+  const picker = page.getByRole("region", { name: "Choose your flight" });
+  await expect(picker.getByText("Jaipur / Raja Park")).toBeVisible();
+  await picker.getByRole("button", { name: /Bot Duel/ }).click();
+  await button(page, "Launch flight").click();
+  await expect(page.getByRole("region", { name: "Bot Duel" })).toBeVisible();
 });

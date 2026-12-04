@@ -1,0 +1,4 @@
+- New Registered user get's 1000 coins
+- In "Bot Duel" mmode there should be 3 Level select option, and in each level if player wins then it should get defferent number of coins.
+- In "Multiplayer" mode coins distribution is deffenrt on numbers of player playing, If there are 5 players and 1st kite get's cut then cutter players awarded with few coins then when 2nd kite cuts then awarded coins increases, when 3rd kite get cuts then awarded coins increase more, when 4th kite gets cuts then it again increases more, when 2 player leeft then there is finale player award as well means no matter who wins between both, both should awarded some coins, and final player awarded more coins.
+- in "Flight Menu" popup Reply Guide and light rules icons are same, use defferent icons.

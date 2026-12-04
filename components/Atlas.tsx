@@ -4,6 +4,7 @@ import {
   Compass,
   Feather,
   Flag,
+  LockKeyhole,
   Swords,
   Users,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import {
   type CityId,
   type Mode,
 } from "../game/catalog";
+import { guestRooftop } from "../game/access";
 import { useRef, type CSSProperties, type PointerEvent } from "react";
 export type MapPan = { x: number; y: number };
 // Percentage of the viewport available for dragging in each direction.
@@ -26,7 +28,11 @@ const rooftops = [
   [65, 64, 23, 71],
   [80, 47, 74, 72],
 ];
+import { duelPrizes, type Level } from "../game/rewards";
 interface Props {
+  level: Level;
+  selectLevel: (level: Level) => void;
+  guest: boolean;
   pan: MapPan;
   onPan: (pan: MapPan) => void;
   city: CityId | null;
@@ -39,6 +45,9 @@ interface Props {
   launch: () => void;
 }
 export function Atlas({
+  level,
+  selectLevel,
+  guest,
   pan,
   onPan,
   city,
@@ -134,12 +143,32 @@ export function Atlas({
                 <Icon />
                 <span>
                   {modes[m].name}
+                  {guest && m === "preview" && (
+                    <LockKeyhole
+                      className="locked-mode"
+                      aria-label="Account required"
+                    />
+                  )}
                   <small>{modes[m].tag}</small>
                 </span>
                 <i />
               </button>
             );
           })}
+          {mode === "duel" && (
+            <fieldset className="duel-levels">
+              <legend>Bot difficulty</legend>
+              {(Object.keys(duelPrizes) as Level[]).map((l) => (
+                <button
+                  key={l}
+                  aria-pressed={level === l}
+                  onClick={() => selectLevel(l)}
+                >
+                  {l} <small>+{duelPrizes[l]}</small>
+                </button>
+              ))}
+            </fieldset>
+          )}
           <button className="gold-button" onClick={launch}>
             {mode === "preview" ? "Open local preview" : "Launch flight"}
             <ArrowRight />
@@ -163,6 +192,11 @@ export function Atlas({
                 <button
                   key={name}
                   aria-label={caption ? name + ", " + caption : name}
+                  title={
+                    guest && city && areaId(name) !== guestRooftop(city)
+                      ? "Log in to unlock " + name
+                      : undefined
+                  }
                   className={"atlas-pin " + (city ? "roof-pin" : "city-pin")}
                   style={
                     {
@@ -180,6 +214,9 @@ export function Atlas({
                   <span className="pin-label">
                     {caption && <small>{caption}</small>}
                     {name}
+                    {guest && city && areaId(name) !== guestRooftop(city) && (
+                      <LockKeyhole aria-hidden="true" />
+                    )}
                   </span>
                 </button>
               ))}

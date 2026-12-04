@@ -613,13 +613,14 @@ export function pilot(
   c.translate(x, y);
   c.scale(size, size);
   // The hand at the origin is also the physical string anchor.
+  const vest = !rival && outfit === "banyan";
   const festive = !rival && outfit === "kediyu";
   const cloth = rival ? "#594a76" : festive ? "#bf4840" : "#355857",
     edge = rival ? "#c5909c" : festive ? "#ffcf66" : "#9bb79a";
-  poly(c, "#3f3337", -15, 10, -7, 10, -9, 24, -14, 25);
-  poly(c, "#504044", -10, 10, -5, 11, -3, 23, -7, 24);
-  line(c, "#393238", 2.8, -14, 24, -17, 24);
-  line(c, "#393238", 2.8, -5, 24, -2, 24);
+  poly(c, vest ? "#c08967" : "#3f3337", -15, 10, -7, 10, -9, 24, -14, 25);
+  poly(c, vest ? "#d19a70" : "#504044", -10, 10, -5, 11, -3, 23, -7, 24);
+  line(c, vest ? "#cb9069" : "#393238", 2.8, -14, 24, -17, 24);
+  line(c, vest ? "#cb9069" : "#393238", 2.8, -5, 24, -2, 24);
   poly(c, cloth, -14, -5, -8, -6, -5, 0, -4, 12, -18, 12, -16, 0);
   poly(
     c,
@@ -664,6 +665,54 @@ export function pilot(
     }
     line(c, edge, 1.3, -18, 7, -9, 8, -3, 7);
     line(c, edge, 1, -8, -4, -13, 1, -15, 5);
+  }
+  if (vest) {
+    poly(
+      c,
+      "#456074",
+      -18,
+      7,
+      -5,
+      7,
+      -4,
+      14,
+      -9,
+      14,
+      -12,
+      11,
+      -13,
+      14,
+      -19,
+      14,
+    );
+    poly(
+      c,
+      "#eadfc6",
+      -14,
+      -5,
+      -12,
+      -3,
+      -10,
+      -4,
+      -8,
+      -5,
+      -8,
+      -1,
+      -5,
+      1,
+      -6,
+      7,
+      -18,
+      7,
+      -16,
+      0,
+    );
+    for (const [x, y, r] of [
+      [-13, 2, 1.2],
+      [-9, 4, 0.8],
+      [-15, 5, 0.6],
+    ])
+      poly(c, "#b98361", x - r, y, x, y - r, x + r, y - 0.3, x + 0.4, y + r);
   }
   circle(c, "#ae795d", -10, -10, 4.5);
   poly(
@@ -712,10 +761,11 @@ export function pilot(
     poly(c, "#e58a37", -15, -12, -16, -15, -11, -18, -6, -16, -5, -13);
     line(c, edge, 1, -14, -13, -7, -15);
   }
-  line(c, cloth, 4.0, -11, -2, -7, 1, -1, -1);
+  line(c, vest ? "#d19a70" : cloth, 4.0, -11, -2, -7, 1, -1, -1);
   line(c, "#d19a70", 2.6, -6, 1, 0, 0);
   line(c, "#c99162", 2.2, -15, 2, -10, 5, -5, 4);
-  poly(c, "#d9934e", -13, -5, -10, -4, -16, -1, -24, -3 + Math.sin(t * 2.3));
+  if (!vest)
+    poly(c, "#d9934e", -13, -5, -10, -4, -16, -1, -24, -3 + Math.sin(t * 2.3));
   c.restore();
 }
 export function arena(

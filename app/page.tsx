@@ -1,4 +1,4 @@
-import League from "../components/League";
+import { GameEntry } from "../components/GameEntry";
 export default function Page() {
-  return <League />;
+  return <GameEntry />;
 }

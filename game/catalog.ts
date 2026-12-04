@@ -22,7 +22,11 @@ export const skies = {
   blue: "Blue sky",
   dusk: "Violet dusk",
 } as const;
-export const outfits = { kurta: "Kurta", kediyu: "Gujarati Kediyu" } as const;
+export const outfits = {
+  kurta: "Kurta",
+  kediyu: "Gujarati Kediyu",
+  banyan: "Torn baniyan & kaccha",
+} as const;
 export type Sky = keyof typeof skies;
 export type Outfit = keyof typeof outfits;
 export type Location = { city: CityId; area: string };
@@ -110,7 +114,7 @@ export const modes = {
   },
   preview: {
     name: "Multiplayer",
-    tag: "LOCAL PREVIEW",
+    tag: "2–5 PILOTS · LOCAL PREVIEW",
     desc: "Create a room or join with a code.",
   },
 } as const;

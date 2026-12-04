@@ -9,6 +9,7 @@ import {
 import { items, type ShopItem } from "../game/catalog";
 import type { Profile } from "../game/profile";
 interface Props {
+  guest: boolean;
   item: ShopItem;
   profile: Profile;
   note: string;
@@ -16,7 +17,15 @@ interface Props {
   act: () => void;
   back: () => void;
 }
-export function Hangar({ item, profile, note, select, act, back }: Props) {
+export function Hangar({
+  guest,
+  item,
+  profile,
+  note,
+  select,
+  act,
+  back,
+}: Props) {
   const group = items.filter((i) => i.kind === item.kind),
     index = group.indexOf(item);
   const owned = profile.owned.includes(item.id),
@@ -76,13 +85,21 @@ export function Hangar({ item, profile, note, select, act, back }: Props) {
           <h2>{item.name}</h2>
           <button
             className="gold-button"
-            disabled={equipped || (!owned && profile.coins < item.price)}
+            disabled={
+              equipped || (!guest && !owned && profile.coins < item.price)
+            }
             onClick={act}
           >
             {equipped ? (
               <>
                 <Check /> Equipped
               </>
+            ) : guest ? (
+              owned ? (
+                "Log in to equip"
+              ) : (
+                "Log in to buy"
+              )
             ) : owned ? (
               <>
                 Equip <ArrowRight />

@@ -12,12 +12,20 @@ import {
 export type Surface = RefObject<HTMLCanvasElement | null>;
 export type Scene = "title" | "cities" | "areas" | "mode" | "shop" | "result";
 const paintings = new Map<string, Promise<HTMLImageElement>>();
-function imageAsset(name: string) {
+export function imageAsset(name: string) {
   let pending = paintings.get(name);
   if (!pending) {
     pending = new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image();
-      image.onload = () => resolve(image);
+      image.onload = () => {
+        void image.decode().then(
+          () => resolve(image),
+          () => {
+            paintings.delete(name);
+            reject(new Error(name));
+          },
+        );
+      };
       image.onerror = () => {
         paintings.delete(name);
         reject(new Error(name));
@@ -171,6 +179,7 @@ export function displayItem(
   c.restore();
 }
 interface SceneProps {
+  onReady: () => void;
   surface: Surface;
   scene: Scene;
   location: Location;
@@ -179,6 +188,7 @@ interface SceneProps {
   sky: Sky;
 }
 export function ScenePainter({
+  onReady,
   surface,
   scene,
   location,
@@ -284,8 +294,11 @@ export function ScenePainter({
               : 0;
           cancelAnimationFrame(frame);
           draw(performance.now());
+          onReady();
         })
-        .catch(() => {});
+        .catch(() => {
+          if (live && key === name) onReady();
+        });
     }
     const observer = new ResizeObserver(() => {
       view = scaleCanvas(canvas);
@@ -304,6 +317,6 @@ export function ScenePainter({
       canvas.removeEventListener("pointerleave", release);
       canvas.removeEventListener("pointerup", release);
     };
-  }, [surface, scene, location, city, sky]);
+  }, [surface, scene, location, city, sky, onReady]);
   return null;
 }

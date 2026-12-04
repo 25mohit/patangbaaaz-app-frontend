@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -19,8 +20,9 @@ import {
   type ShopItem,
   type Sky,
 } from "../game/catalog";
-import { profiles, shop, type Profile } from "../game/profile";
+import { profiles, type Profile } from "../game/profile";
 import { displayItem, loadRoof, roofPaint, scaleCanvas } from "./Canvas";
+import { Turntable } from "./Turntable";
 
 const categories = [
   { name: "Avatar", icon: UserRound },
@@ -155,15 +157,67 @@ function SoundControls({
 }
 
 export function PlayerSettings({
+  equipItem,
+  guest,
   profile,
   location,
   mute,
 }: {
   profile: Profile;
   location: Location;
+  equipItem: (id: string) => void;
+  guest: boolean;
   mute: () => void;
 }) {
   const [category, setCategory] = useState<Category>("Avatar");
+  const [previews, setPreviews] = useState<Partial<Record<Category, Look>>>({});
+  const showroom = useRef<HTMLDivElement>(null);
+  const previewStage = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const room = showroom.current;
+    const stage = previewStage.current;
+    if (category !== "Sky" || !room || !stage) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const follow = (e: PointerEvent) => {
+      if (!e.isPrimary || reducedMotion.matches) return;
+      const { left, top, width, height } = stage.getBoundingClientRect();
+      if (!width || !height) return;
+      const axis = (fraction: number) =>
+        Math.max(-1, Math.min(1, 2 * fraction - 1));
+      room.style.setProperty(
+        "--sky-x",
+        String(axis((e.clientX - left) / width)),
+      );
+      room.style.setProperty(
+        "--sky-y",
+        String(axis((e.clientY - top) / height)),
+      );
+    };
+    const center = () => {
+      room.style.removeProperty("--sky-x");
+      room.style.removeProperty("--sky-y");
+    };
+    function release(e: PointerEvent) {
+      if (e.pointerType !== "mouse") center();
+    }
+
+    stage.addEventListener("pointermove", follow);
+    stage.addEventListener("pointerleave", center);
+    stage.addEventListener("pointercancel", center);
+    stage.addEventListener("pointerup", release);
+    window.addEventListener("blur", center);
+    reducedMotion.addEventListener("change", center);
+    return () => {
+      stage.removeEventListener("pointermove", follow);
+      stage.removeEventListener("pointerleave", center);
+      stage.removeEventListener("pointercancel", center);
+      stage.removeEventListener("pointerup", release);
+      window.removeEventListener("blur", center);
+      reducedMotion.removeEventListener("change", center);
+      center();
+    };
+  }, [category]);
   const looks: Look[] =
     category === "Avatar"
       ? (Object.keys(outfits) as Outfit[]).map((outfit) => ({ outfit }))
@@ -175,27 +229,37 @@ export function PlayerSettings({
               .filter(
                 (item) =>
                   item.kind === (category === "Patang" ? "kite" : "reel") &&
-                  profile.owned.includes(item.id),
+                  (guest || profile.owned.includes(item.id)),
               )
               .map((item) => ({ item }));
+  const preview = guest ? previews[category] : undefined;
   const selected = looks.find((look) => {
+    if (preview) return lookName(preview) === lookName(look);
     if ("outfit" in look) return profile.outfit === look.outfit;
     if ("sky" in look) return profile.sky === look.sky;
     return profile.loadout[look.item.kind] === look.item.id;
   });
+  const sky =
+    guest && previews.Sky && "sky" in previews.Sky
+      ? previews.Sky.sky
+      : profile.sky;
   function equip(look: Look) {
+    if (guest) {
+      setPreviews((current) => ({ ...current, [category]: look }));
+      return;
+    }
     if ("outfit" in look)
       profiles.update((p) => ({ ...p, outfit: look.outfit }));
     else if ("sky" in look) profiles.update((p) => ({ ...p, sky: look.sky }));
-    else shop.equip(look.item.id);
+    else equipItem(look.item.id);
   }
   return (
-    <div className="showroom" data-category={category}>
+    <div ref={showroom} className="showroom" data-category={category}>
       <ArtPreview
-        look={{ sky: profile.sky }}
+        look={{ sky }}
         location={location}
         className="showroom-scenery"
-        label={category === "Sky" ? skies[profile.sky] : undefined}
+        label={category === "Sky" ? skies[sky] : undefined}
       />
       <nav aria-label="Settings categories" className="showroom-nav">
         {categories.map(({ name, icon: Icon }) => (
@@ -214,18 +278,34 @@ export function PlayerSettings({
       {selected && (
         <>
           <section
+            ref={previewStage}
             className="showroom-stage"
             aria-label={category + " preview"}
           >
             {!("sky" in selected) && (
-              <ArtPreview
-                look={selected}
-                location={location}
-                className="showroom-model"
-                label={lookName(selected)}
-              />
+              <Turntable
+                selection={
+                  "outfit" in selected ? selected.outfit : selected.item
+                }
+                name={lookName(selected)}
+              >
+                <ArtPreview
+                  look={selected}
+                  location={location}
+                  className="turntable-fallback"
+                  label={lookName(selected)}
+                />
+              </Turntable>
             )}
             <h3>{lookName(selected)}</h3>
+            {guest && (
+              <Link
+                className="outline preview-login"
+                href="/login?open=settings"
+              >
+                Log in to customize
+              </Link>
+            )}
           </section>
           <div
             className="showroom-tray"

@@ -4,7 +4,7 @@ export default defineConfig({
   workers: 1,
   timeout: 160000,
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000",
     viewport: { width: 1440, height: 900 },
   },
   reporter: "list",

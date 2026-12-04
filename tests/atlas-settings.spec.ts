@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./member";
 import { saveKey } from "../game/profile";
 
 test("city map drag stays bounded, moves both pins and preserves city selection", async ({
@@ -89,7 +89,7 @@ test("phone settings equip owned gear and persist sky and clothing from an older
   await page.keyboard.press("Escape");
   await expect(page.locator(".wallet")).toHaveAttribute(
     "aria-label",
-    "12 coins",
+    "1000 coins",
   );
   await page.getByRole("button", { name: "Play now" }).click();
   await page.getByRole("button", { name: "Ahmedabad, Gujarat" }).click();
@@ -182,5 +182,89 @@ test("settings place categories to the left and thumbnails below each preview", 
           path: info.outputPath("patang-" + size.width + ".png"),
         });
     }
+  }
+});
+
+test("sky scenery follows the pointer, recenters, and respects reduced motion", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Player settings" }).click();
+  await page.getByRole("button", { name: "Sky", exact: true }).click();
+  const stage = page.getByRole("region", { name: "Sky preview" });
+  const sky = page.locator(".showroom-scenery");
+  const tray = page.getByRole("group", { name: "Sky choices" });
+  const menu = page.getByRole("navigation", { name: "Settings categories" });
+  const trayBox = await tray.boundingBox();
+  const menuBox = await menu.boundingBox();
+  const bounds = (await stage.boundingBox())!;
+  const horizontalShift = () =>
+    sky.evaluate(
+      (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41,
+    );
+  for (const x of [0.9, 0.1]) {
+    await page.mouse.move(
+      bounds.x + bounds.width * x,
+      bounds.y + bounds.height * 0.35,
+    );
+    await expect
+      .poll(async () => Math.sign(await horizontalShift()))
+      .toBe(x > 0.5 ? -1 : 1);
+  }
+  expect(await tray.boundingBox()).toEqual(trayBox);
+  expect(await menu.boundingBox()).toEqual(menuBox);
+  await page.getByRole("button", { name: "Blue sky" }).click();
+  await expect.poll(horizontalShift).toBe(0);
+  await expect(sky).toHaveAccessibleName("Blue sky");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await stage.hover();
+  await expect(sky).toHaveCSS("transform", "none");
+});
+
+test("sky scenery settles when a touch drag ends", async ({
+  browser,
+  baseURL,
+  storageState,
+}) => {
+  const context = await browser.newContext({
+    storageState,
+    baseURL,
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    await page.getByRole("button", { name: "Player settings" }).tap();
+    await page.getByRole("button", { name: "Sky", exact: true }).tap();
+    const stage = (await page
+      .getByRole("region", { name: "Sky preview" })
+      .boundingBox())!;
+    const sky = page.locator(".showroom-scenery");
+    const shift = () =>
+      sky.evaluate(
+        (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41,
+      );
+    const touch = await context.newCDPSession(page);
+    for (const [type, x] of [
+      ["touchStart", 0.5],
+      ["touchMove", 0.8],
+    ] as const) {
+      await touch.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: [
+          { x: stage.x + stage.width * x, y: stage.y + stage.height * 0.5 },
+        ],
+      });
+    }
+    await expect.poll(shift).toBeLessThan(-0.5);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect.poll(shift).toBe(0);
+  } finally {
+    await context.close();
   }
 });

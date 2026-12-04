@@ -44,7 +44,7 @@ test("slack and separation reset an active exchange", () => {
   expect(frames(clear, 1).player.progress).toBe(0);
 });
 
-test("a rival snap earns a point and only successful cuts earn the coin bonus", () => {
+test("a rival snap earns a point and only a win pays the selected difficulty prize", () => {
   const state = duel();
   state.rival.tension = 0.98;
   state.rival.strain = 0.84;
@@ -55,8 +55,17 @@ test("a rival snap earns a point and only successful cuts earn the coin bonus", 
   const result = frames({ ...point, time: 89.99 }, 1);
   expect(result.finished).toBe(true);
   expect(result.time).toBe(90);
-  expect(payout(result)).toBe(10);
-  expect(payout({ ...result, cuts: 2 })).toBe(20);
+  expect(payout(result)).toBe(25);
+  expect(payout({ ...result, cuts: 2 })).toBe(25);
+  for (const [level, prize] of [
+    ["easy", 25],
+    ["medium", 50],
+    ["hard", 100],
+  ] as const) {
+    expect(payout({ ...result, spec: { ...result.spec, level } })).toBe(prize);
+  }
+  expect(payout({ ...result, scores: [0, 1] })).toBe(0);
+  expect(payout({ ...result, scores: [1, 1] })).toBe(0);
   for (const mode of ["preview", "free", "guide"] as const) {
     expect(payout({ ...result, spec: { ...result.spec, mode } })).toBe(0);
   }

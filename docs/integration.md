@@ -1,6 +1,6 @@
 # Frontend integration contracts
 
-Phase 1 runs entirely in the browser. The React screens consume local adapters and a shared catalog. Multiplayer is an explicitly labeled local simulation. A room code does not connect separate tabs or devices.
+Flight simulation and player progress run in the browser. Next.js forwards same-origin auth requests to the backend, which stores accounts and sessions in MongoDB. The React screens consume local adapters and a shared catalog. Multiplayer preview connects same-origin tabs within one browser profile. The host tab simulates the match and broadcasts the roster, kite positions, events and standings.
 
 ## Locations
 
@@ -37,7 +37,7 @@ The atlas progresses from city pins to rooftop pins to a mode selection. Returni
 
 ## Simulation and input
 
-`game/rules.ts` owns the rules, bot, room adapter and match transport. `game/input.ts` combines held keyboard keys and active pointer IDs into one sample per simulation step.
+`game/rules.ts` owns the duel rules, bot and local match transport. `game/input.ts` combines held keyboard keys and active pointer IDs into one sample per simulation step.
 
 ```ts
 type Axis = -1 | 0 | 1;
@@ -58,7 +58,7 @@ The renderer uses requestAnimationFrame with a fixed 1/60-second rules step. Tim
 
 A geometric intersection must be beyond 15% of each anchored segment. In a crossing, inclusive tension from 0.47 through 0.75 fills progress in 1.35 seconds for the player and 1.8 seconds for the local rival. Leaving the crossing or falling below the lower bound clears progress. Above the band, progress decays. Tension above 0.90 for 0.85 continuous seconds snaps the affected line. The practice rival flies near the middle with deliberately low tension so the first cut is reproducible.
 
-Scores are ordered `[player, rival]`. The cutter scores once for a cut. The opponent scores once for a snap. A 1.65-second drift locks scoring until relaunch. Solo practice has no rival or points. At 90 seconds, the higher score wins and equality is a draw. A finished bot duel pays `10 + 5 * playerSuccessfulCuts`. A point from a rival snap is excluded from the cut bonus. Exiting early, guide flights, Free Flight and previews pay zero.
+Scores are ordered `[player, rival]`. The cutter scores once for a cut. The opponent scores once for a snap. A 1.65-second drift locks scoring until relaunch. Solo practice has no rival or points. At 90 seconds, the higher score wins and equality is a draw. A Bot Duel win pays 25, 50, or 100 coins for Easy, Medium, or Hard. Draws, losses, early exits, guide flights and Free Flight pay zero.
 
 The playground uses `FlightGuide` in `game/guide.ts` with the standard `MatchTransport` interface. Its `lesson()` snapshot supplies the current step and feedback phase. The four control lessons use solo physics, followed by a guide-mode encounter with the low-tension rival. Only the prompted input counts. A real cut marks completion immediately. When practice is opened during a flight, the original transport stays paused in memory and resumes on Continue or Skip.
 
@@ -78,9 +78,9 @@ interface ShopAdapter {
 }
 ```
 
-`profiles` caches a stable snapshot for React subscriptions. Changes write local storage and notify subscribers. Storage events refresh other open tabs. `shop` validates ownership, balance and equipment kind through the catalog. Repeating a purchase of an owned item leaves the balance intact.
+`profiles` caches a stable snapshot for React subscriptions. Changes write local storage and notify subscribers. Storage events refresh other open tabs. `shop` validates ownership, balance and equipment kind through the catalog. Member purchases and match receipts use conditional MongoDB writes in the backend account runtime. Repeating an owned purchase or a settled match leaves the balance intact.
 
-The save key is `patang-league.profile.v1`. A fresh save has this shape.
+Guest preferences use `patang-league.profile.v1`; signed-in preferences use a key suffixed with the account ID. A fresh save has this shape.
 
 ```json
 {
@@ -107,28 +107,14 @@ interface MatchTransport {
   snapshot(): MatchState;
   step(input: FlightInput, seconds: number): MatchState;
 }
-interface RoomAdapter {
-  create(): Room;
-  join(code: string): Room | null;
-  ready(room: Room): Room;
-  launch(room: Room): Room;
-}
+
 ```
 
 `localMatch(spec)` returns the current synchronous transport. A `MatchState` contains the spec, elapsed and round time, wind, player and rival positions, horizontal velocities, line lengths, tension, strain and cut progress. It also carries the optional intersection, score tuple, successful player cut count, round number, cut/snap event, lost side, drift countdown and finished flag. The canvas, effects and HTML HUD read this same state.
 
-`rooms.create()` returns the local host lobby. `rooms.join(code)` trims and uppercases the input, accepts sample code `PATANG`, and returns a local guest lobby or null. Both paths show a simulated participant labeled **Simulated guest**.
+The preview room in `game/previewRoom.ts` uses one BroadcastChannel per generated code. The host admits up to five pilots, tracks readiness, accepts steering and line inputs, and broadcasts authoritative snapshots. Empty seats can be filled with simulated pilots. A match requires at least two pilots and readiness from every seat. Leaving as host closes the room.
 
-| Room state | Action         | Result         |
-| ---------- | -------------- | -------------- |
-| lobby      | Mark ready     | ready          |
-| ready      | Undo ready     | lobby          |
-| ready      | Start preview  | playing        |
-| lobby      | Attempt launch | stays in lobby |
-
-`Room` contains `code`, local `role` (host or guest), `ready`, `simulatedReady: true` and `state` (lobby, ready or playing). Rematch starts a fresh simulated flight. Room state is ephemeral.
-
-For a network implementation, preserve the screen-facing profile snapshot/subscription and match-state shape. Buffer remote snapshots behind a transport, submit the two input axes, and map authoritative participants and readiness into the lobby. The server will need to own economy mutations, result deduplication and scoring. Current local balance and inventory are review data.
+`game/freeForAll.ts` tracks each kite and each directed string crossing. After 1.35 seconds of eligible crossing tension, the earliest completed cut earns its cutter one point. Exact simultaneous completions use roster order. A self-snap earns zero points. A cut or self-snap eliminates that kite. The last remaining pilot wins; at the 90-second limit scores decide among surviving pilots and ties share the lead. Each actual cut pays its cutter five times the starting roster size times the cut ordinal. Both finalists earn ten times the starting size and a winning finalist earns another fifteen times. Coins settle once per participating human seat and round in the backend account store. The MongoDB match ledger is independent.
 
 ## Scene artwork
 
