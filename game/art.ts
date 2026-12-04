@@ -1,4 +1,10 @@
-import { areaIndex, itemById, type Location } from "./catalog";
+import {
+  areaIndex,
+  itemById,
+  type Location,
+  type Outfit,
+  type Sky,
+} from "./catalog";
 import { anchors, type MatchState } from "./rules";
 
 type C = CanvasRenderingContext2D;
@@ -564,30 +570,126 @@ export function opening(
   c.stroke();
   kite(c, x, y, size, 0.12 + Math.sin(t * 0.72) * 0.07, colors, t);
 }
-function rooftopPilot(
+export function tintSky(c: C, w: number, h: number, sky: Sky) {
+  if (sky === "sunset") return;
+  const tint = c.createLinearGradient(0, 0, 0, h * 0.78);
+  const rgb = sky === "blue" ? "87,170,214" : "94,67,141";
+  tint.addColorStop(0, `rgba(${rgb},0.86)`);
+  tint.addColorStop(0.62, `rgba(${rgb},0.62)`);
+  tint.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = tint;
+  c.fillRect(0, 0, w, h * 0.78);
+}
+
+export function rooftopPilot(
   c: C,
   x: number,
   y: number,
   size: number,
   rival: boolean,
   t: number,
+  outfit: Outfit = "kurta",
 ) {
   c.save();
   c.translate(x, y);
   c.scale(rival ? -size : size, size);
-  // The hand at the origin is also the physical string anchor.
-  const cloth = rival ? "#594a76" : "#355857",
-    edge = rival ? "#c5909c" : "#9bb79a";
   poly(c, "#c48b63", -200, 25, 17, 25, 28, 29, -200, 29);
   poly(c, "#744f4c", -200, 29, 28, 29, 28, 38, -200, 38);
   rect(c, "#a86f55", -200, 29, 228, 2);
+  pilot(c, 0, 0, 1, rival, t, outfit);
+  c.restore();
+}
+
+export function pilot(
+  c: C,
+  x: number,
+  y: number,
+  size: number,
+  rival: boolean,
+  t: number,
+  outfit: Outfit,
+) {
+  c.save();
+  c.translate(x, y);
+  c.scale(size, size);
+  // The hand at the origin is also the physical string anchor.
+  const festive = !rival && outfit === "kediyu";
+  const cloth = rival ? "#594a76" : festive ? "#bf4840" : "#355857",
+    edge = rival ? "#c5909c" : festive ? "#ffcf66" : "#9bb79a";
   poly(c, "#3f3337", -15, 10, -7, 10, -9, 24, -14, 25);
   poly(c, "#504044", -10, 10, -5, 11, -3, 23, -7, 24);
   line(c, "#393238", 2.8, -14, 24, -17, 24);
   line(c, "#393238", 2.8, -5, 24, -2, 24);
   poly(c, cloth, -14, -5, -8, -6, -5, 0, -4, 12, -18, 12, -16, 0);
+  poly(
+    c,
+    "rgba(29,35,40,.2)",
+    -14,
+    -4,
+    -12,
+    -2,
+    -13,
+    6,
+    -12,
+    11.5,
+    -17.5,
+    11.5,
+  );
+  line(c, edge, 0.4, -17.4, 10.9, -5, 10.9);
   poly(c, edge, -11, -5, -7, -5, -5, -1, -7, 1);
+  if (festive) {
+    poly(
+      c,
+      "#f5dcb1",
+      -16,
+      7,
+      -7,
+      7,
+      -3,
+      15,
+      -6,
+      22,
+      -10,
+      17,
+      -14,
+      22,
+      -19,
+      15,
+    );
+    poly(c, cloth, -15, 0, -7, 0, -2, 8, -8, 10, -20, 8);
+    line(c, "#c6a17b", 0.5, -13, 11, -15, 17, -14, 20);
+    line(c, "#c6a17b", 0.5, -8, 10, -6, 15, -6, 19);
+    for (let px = -16; px <= -6; px += 2.5) {
+      poly(c, "#ffdd99", px, 5.3, px + 0.6, 5.9, px, 6.5, px - 0.6, 5.9);
+    }
+    line(c, edge, 1.3, -18, 7, -9, 8, -3, 7);
+    line(c, edge, 1, -8, -4, -13, 1, -15, 5);
+  }
   circle(c, "#ae795d", -10, -10, 4.5);
+  poly(
+    c,
+    "#cd9370",
+    -11.6,
+    -12,
+    -6.7,
+    -12.5,
+    -5.9,
+    -10.1,
+    -4.7,
+    -9.2,
+    -5.9,
+    -8.8,
+    -6.3,
+    -7,
+    -8.5,
+    -6,
+    -11.3,
+    -7.8,
+  );
+  circle(c, "#d29c78", -12.3, -9.6, 1);
+  line(c, "#543b37", 0.45, -8.6, -11, -7.1, -11.3);
+  circle(c, "#3d3433", -7.6, -10.5, 0.34);
+  line(c, "#89594b", 0.35, -7.9, -7.9, -6.4, -8.1);
   poly(
     c,
     "#3c3434",
@@ -606,6 +708,10 @@ function rooftopPilot(
     -14,
     -7,
   );
+  if (festive) {
+    poly(c, "#e58a37", -15, -12, -16, -15, -11, -18, -6, -16, -5, -13);
+    line(c, edge, 1, -14, -13, -7, -15);
+  }
   line(c, cloth, 4.0, -11, -2, -7, 1, -1, -1);
   line(c, "#d19a70", 2.6, -6, 1, 0, 0);
   line(c, "#c99162", 2.2, -15, 2, -10, 5, -5, 4);
@@ -618,6 +724,7 @@ export function arena(
   viewportHeight: number,
   s: MatchState,
   loadout: { kite: string; reel: string },
+  outfit: Outfit,
 ) {
   const h =
     w < 680 && viewportHeight > w
@@ -639,6 +746,7 @@ export function arena(
       Math.max(0.72, Math.min(1.35, w / 950)),
       id === "rival",
       s.time,
+      outfit,
     );
     const drift = s.lost === id ? (1.65 - s.drift) / 1.65 : 0;
     const x = (k.x + drift * 0.12) * w,

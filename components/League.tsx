@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type CSSProperties,
 } from "react";
 import {
   ArrowLeft,
@@ -19,10 +20,8 @@ import {
   Minimize,
   Diamond,
   Menu,
-  Music2,
   Play,
   RotateCcw,
-  Settings2,
   ShoppingBag,
   SlidersHorizontal,
   Users,
@@ -55,7 +54,8 @@ import {
   type Room,
 } from "../game/rules";
 import { ScenePainter } from "./Canvas";
-import { Atlas } from "./Atlas";
+import { Atlas, mapMargin } from "./Atlas";
+import { PlayerSettings } from "./PlayerSettings";
 import { Hangar } from "./Hangar";
 import Flight from "./Flight";
 
@@ -63,10 +63,12 @@ function Modal({
   title,
   close,
   children,
+  fullScreen,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  fullScreen?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -77,6 +79,7 @@ function Modal({
   return (
     <dialog
       ref={ref}
+      className={fullScreen ? "settings-screen" : undefined}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -124,6 +127,7 @@ export default function League() {
     [roomError, errorRoom] = useState("");
   const [shopId, setShopId] = useState("suraj"),
     [shopFrom, setShopFrom] = useState<Screen>("deck");
+  const [pan, setPan] = useState({ x: 0, y: 0 });
   const guideReturn = useRef<{
     screen: Screen;
     flight: FlightSession | null;
@@ -232,6 +236,7 @@ export default function League() {
   }
   function setup(m: Mode = "free") {
     setCity(null);
+    setPan({ x: 0, y: 0 });
     setArea("");
     setMode(m);
     guideReturn.current = null;
@@ -355,6 +360,15 @@ export default function League() {
   return (
     <main
       ref={root}
+      style={
+        scene === "cities"
+          ? ({
+              "--map-margin": mapMargin + "%",
+              "--map-left": pan.x - mapMargin + "%",
+              "--map-top": pan.y - mapMargin + "%",
+            } as CSSProperties)
+          : undefined
+      }
       className={"game-stage scene-" + (screen === "flight" ? "flight" : scene)}
     >
       <canvas
@@ -370,29 +384,32 @@ export default function League() {
           city={city}
           location={sceneLocation}
           item={selectedItem}
+          sky={profile.sky}
         />
       )}
       <header className="game-bar">
-        <div className="scene-tag">
-          <span className="crest">
-            <Diamond fill="currentColor" size={15} />
-          </span>
-          {screen === "deck"
-            ? "Main menu"
-            : screen === "atlas"
-              ? "Flight atlas"
-              : screen === "flight"
-                ? "In flight"
+        {screen !== "flight" && (
+          <div className="scene-tag">
+            <span className="crest">
+              <Diamond fill="currentColor" size={15} />
+            </span>
+            {screen === "deck"
+              ? "Main menu"
+              : screen === "atlas"
+                ? "Flight atlas"
                 : screen === "shop"
                   ? "Kite shop"
                   : "Match result"}
-          <i />
-        </div>
+            <i />
+          </div>
+        )}
         <div className="top-tools">
-          <span className="wallet" aria-label={profile.coins + " coins"}>
-            <span className="coin">◆</span>
-            {profile.coins}
-          </span>
+          {screen !== "flight" && (
+            <span className="wallet" aria-label={profile.coins + " coins"}>
+              <span className="coin">◆</span>
+              {profile.coins}
+            </span>
+          )}
           <button
             className="icon sound"
             onClick={mute}
@@ -401,6 +418,16 @@ export default function League() {
           >
             {profile.settings.muted ? <VolumeX /> : <Volume2 />}
           </button>
+          {screen === "deck" && (
+            <button
+              className="icon"
+              aria-label="Player settings"
+              title="Player settings"
+              onClick={() => setDialog("settings")}
+            >
+              <SlidersHorizontal />
+            </button>
+          )}
           {canExpand && (
             <button
               className="icon expand"
@@ -467,6 +494,8 @@ export default function League() {
         )}
         {screen === "atlas" && (
           <Atlas
+            pan={pan}
+            onPan={setPan}
             city={city}
             area={area}
             mode={mode}
@@ -487,11 +516,12 @@ export default function League() {
             spec={spec}
             match={session.transport}
             loadout={profile.loadout}
+            sky={profile.sky}
+            outfit={profile.outfit}
             paused={!!dialog}
             onEnd={finish}
             onGuide={finishGuide}
             onLearned={learned}
-            onExit={() => navigate("deck")}
           />
         )}
         {screen === "shop" && (
@@ -706,6 +736,11 @@ export default function League() {
       {dialog === "menu" && (
         <Modal title="Flight menu" close={close}>
           <div className="menu-list">
+            {screen === "flight" && (
+              <button onClick={() => navigate("deck")}>
+                <ArrowLeft /> Exit flight <ChevronRight />
+              </button>
+            )}
             <button onClick={guideReplay}>
               <BookOpen />{" "}
               {screen === "flight" && spec?.mode === "guide"
@@ -722,42 +757,18 @@ export default function League() {
               <ShoppingBag /> Kite shop <ChevronRight />
             </button>
             <button onClick={() => setDialog("settings")}>
-              <SlidersHorizontal /> Sound settings <ChevronRight />
+              <SlidersHorizontal /> Player settings <ChevronRight />
             </button>
           </div>
         </Modal>
       )}
       {dialog === "settings" && (
-        <Modal title="Sound settings" close={close}>
-          <button className="outline full" onClick={mute}>
-            {profile.settings.muted ? <VolumeX /> : <Volume2 />}
-            {muteLabel}
-          </button>
-          {(["music", "effects"] as const).map((k) => (
-            <label className="slider" key={k}>
-              <span>
-                {k === "music" ? <Music2 size={16} /> : <Settings2 size={16} />}{" "}
-                {k === "music" ? "Music" : "Effects"} volume{" "}
-                <b>{Math.round(profile.settings[k] * 100)}%</b>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(profile.settings[k] * 100)}
-                onChange={(e) => {
-                  const v = Number(e.target.value) / 100;
-                  profiles.update((p) => ({
-                    ...p,
-                    settings: { ...p.settings, [k]: v },
-                  }));
-                }}
-              />
-            </label>
-          ))}
-          <button className="primary full" onClick={close}>
-            Done
-          </button>
+        <Modal title="Player settings" close={close} fullScreen>
+          <PlayerSettings
+            profile={profile}
+            location={sceneLocation}
+            mute={mute}
+          />
         </Modal>
       )}
       {dialog === "leave" && (

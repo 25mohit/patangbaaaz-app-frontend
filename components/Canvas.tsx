@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, type RefObject } from "react";
-import { background, kite, opening, winds } from "../game/art";
+import { background, kite, opening, tintSky, winds } from "../game/art";
 import {
   defaultLocation,
   type CityId,
   type Location,
   type ShopItem,
+  type Sky,
 } from "../game/catalog";
 
 export type Surface = RefObject<HTMLCanvasElement | null>;
@@ -43,6 +44,7 @@ export function backdrop(
   dpr: number,
   loc = defaultLocation,
   home = true,
+  sky: Sky = "sunset",
 ) {
   const buffer = document.createElement("canvas");
   buffer.width = Math.max(1, Math.round(w * dpr));
@@ -50,6 +52,7 @@ export function backdrop(
   const c = buffer.getContext("2d")!;
   c.scale(dpr, dpr);
   background(c, w, h, loc, home);
+  tintSky(c, w, h, sky);
   return buffer;
 }
 function cover(
@@ -73,8 +76,10 @@ export function roofPaint(
   w: number,
   h: number,
   loc: Location,
+  sky: Sky,
 ) {
   cover(c, img, w, h, loc.city === "ahmedabad" ? 0.68 : 0.53);
+  tintSky(c, w, h, sky);
 }
 function drawMap(
   c: CanvasRenderingContext2D,
@@ -123,17 +128,14 @@ function shade(
   c.fillStyle = top;
   c.fillRect(0, 0, w, h);
 }
-function displayItem(
+export function displayItem(
   c: CanvasRenderingContext2D,
-  w: number,
-  h: number,
+  x: number,
+  y: number,
+  size: number,
   t: number,
   item: ShopItem,
 ) {
-  const small = w < 680,
-    x = w * (small ? 0.72 : 0.7),
-    y = h * (small ? 0.29 : 0.46);
-  const size = Math.min(w * (small ? 0.135 : 0.12), h * 0.2);
   if (item.kind === "kite") {
     kite(
       c,
@@ -174,6 +176,7 @@ interface SceneProps {
   location: Location;
   city: CityId | null;
   item: ShopItem;
+  sky: Sky;
 }
 export function ScenePainter({
   surface,
@@ -181,6 +184,7 @@ export function ScenePainter({
   location,
   city,
   item,
+  sky,
 }: SceneProps) {
   const palette = useRef(item);
   useEffect(() => {
@@ -216,7 +220,7 @@ export function ScenePainter({
     function cachePainting() {
       const { w, h, dpr } = view;
       if (!picture) {
-        cache = backdrop(w, h, dpr, location);
+        cache = backdrop(w, h, dpr, location, true, map ? "sunset" : sky);
         return;
       }
       cache.width = Math.round(w * dpr);
@@ -224,7 +228,7 @@ export function ScenePainter({
       const ctx = cache.getContext("2d")!;
       ctx.scale(dpr, dpr);
       if (map) drawMap(ctx, picture, w, h, scene === "areas" ? city : null);
-      else roofPaint(ctx, picture, w, h, location);
+      else roofPaint(ctx, picture, w, h, location, sky);
       shade(ctx, w, h, map);
     }
     function paint(ms: number) {
@@ -239,8 +243,17 @@ export function ScenePainter({
       c.drawImage(cache, 0, 0, w, h);
       if (map) return;
       winds(c, w, h, t, 0.6);
-      if (scene === "shop") displayItem(c, w, h, t, palette.current);
-      else {
+      if (scene === "shop") {
+        const small = w < 680;
+        displayItem(
+          c,
+          w * (small ? 0.72 : 0.7),
+          h * (small ? 0.29 : 0.46),
+          Math.min(w * (small ? 0.135 : 0.12), h * 0.2),
+          t,
+          palette.current,
+        );
+      } else {
         aim.x += (target.x - aim.x) * 0.045;
         aim.y += (target.y - aim.y) * 0.045;
         opening(c, w, h, t, palette.current.colors, aim);
@@ -291,6 +304,6 @@ export function ScenePainter({
       canvas.removeEventListener("pointerleave", release);
       canvas.removeEventListener("pointerup", release);
     };
-  }, [surface, scene, location, city]);
+  }, [surface, scene, location, city, sky]);
   return null;
 }

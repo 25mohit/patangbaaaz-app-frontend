@@ -1,0 +1,186 @@
+import { expect, test } from "@playwright/test";
+import { saveKey } from "../game/profile";
+
+test("city map drag stays bounded, moves both pins and preserves city selection", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Play now" }).click();
+  const pin = page.getByRole("button", { name: "Ahmedabad, Gujarat" });
+  const map = page.locator(".world-canvas");
+  const initial = (await pin.boundingBox())!;
+  const canvas = (await map.boundingBox())!;
+  await pin.hover();
+  await page.mouse.down();
+  await page.mouse.move(initial.x + 430, initial.y + 160, { steps: 6 });
+  await page.mouse.up();
+  const shifted = (await pin.boundingBox())!;
+  const moved = (await map.boundingBox())!;
+  expect(shifted.x - initial.x).toBeCloseTo(moved.x - canvas.x, 0);
+  expect(shifted.y - initial.y).toBeCloseTo(moved.y - canvas.y, 0);
+  expect(moved.x - canvas.x).toBeCloseTo(page.viewportSize()!.width * 0.06, 0);
+  expect(moved.y - canvas.y).toBeCloseTo(page.viewportSize()!.height * 0.06, 0);
+  await pin.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Maninagar" })).toBeVisible();
+  await page.getByRole("button", { name: "Cities" }).click();
+  await page.getByRole("button", { name: "Jaipur, Rajasthan" }).click();
+  await expect(page.getByRole("button", { name: "Raja Park" })).toBeVisible();
+});
+
+test("phone settings equip owned gear and persist sky and clothing from an older save", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.evaluate(
+    (key) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          guide: "complete",
+          coins: 12,
+          owned: ["mor", "indigo"],
+          loadout: { kite: "suraj", reel: "cotton" },
+        }),
+      ),
+    saveKey,
+  );
+  await page.reload();
+  const open = page.getByRole("button", { name: "Player settings" });
+  await open.click();
+  const settings = page.getByRole("dialog", { name: "Player settings" });
+  const choose = (name: string) =>
+    settings.getByRole("button", { name, exact: true });
+  await expect(settings).toHaveCSS("height", "844px");
+  await expect(settings).toHaveCSS("width", "390px");
+  await expect(choose("Kurta")).toHaveAttribute("aria-pressed", "true");
+  await choose("Gujarati Kediyu").click();
+  await expect(
+    settings.getByRole("img", { name: "Gujarati Kediyu" }),
+  ).toBeVisible();
+  await choose("Patang").click();
+  await expect(
+    settings.getByRole("group", { name: "Patang choices" }).getByRole("button"),
+  ).toHaveCount(2);
+  await choose("Peacock Blue").click();
+  await choose("Manjha").click();
+  await choose("Indigo Manjha").click();
+  await choose("Sky").click();
+  await expect(choose("Golden sunset")).toHaveAttribute("aria-pressed", "true");
+  await choose("Violet dusk").click();
+  await page.reload();
+  await open.click();
+  for (const [category, selected] of [
+    ["Avatar", "Gujarati Kediyu"],
+    ["Patang", "Peacock Blue"],
+    ["Manjha", "Indigo Manjha"],
+    ["Sky", "Violet dusk"],
+  ]) {
+    await choose(category).click();
+    await expect(choose(selected)).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      settings.getByRole("img", { name: selected, exact: true }),
+    ).toBeVisible();
+  }
+  await choose("Sound").click();
+  await expect(settings.getByRole("slider")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".wallet")).toHaveAttribute(
+    "aria-label",
+    "12 coins",
+  );
+  await page.getByRole("button", { name: "Play now" }).click();
+  await page.getByRole("button", { name: "Ahmedabad, Gujarat" }).click();
+  await page.getByRole("button", { name: "Maninagar" }).click();
+  await page.getByRole("button", { name: "Launch flight" }).click();
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await open.click();
+  await choose("Sky").click();
+  await choose("Blue sky").click();
+  await settings.getByRole("button", { name: "Close dialog" }).click();
+  await expect(page.getByRole("region", { name: "Free Flight" })).toBeVisible();
+});
+
+test.describe("touch atlas", () => {
+  test.use({
+    viewport: { width: 320, height: 700 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  test("dragging a city pin keeps the atlas open and both cities reachable", async ({
+    page,
+  }, info) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Play now" }).tap();
+    const jaipur = page.getByRole("button", { name: "Jaipur, Rajasthan" });
+    const before = (await jaipur.boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    const start = {
+      x: before.x + before.width / 2,
+      y: before.y + before.height / 2,
+    };
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [start],
+    });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: start.x + 48, y: start.y - 80 }],
+    });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(
+      page.getByRole("heading", { name: "Choose a city" }),
+    ).toBeVisible();
+    const after = (await jaipur.boundingBox())!;
+    expect(after.x).toBeGreaterThan(before.x);
+    expect(after.y).toBeLessThan(before.y);
+    await jaipur.tap();
+    await expect(page.getByRole("button", { name: "Raja Park" })).toBeVisible();
+    await page.getByRole("button", { name: "Open menu" }).tap();
+    await page.getByRole("button", { name: "Player settings" }).tap();
+    await page.getByRole("button", { name: "Gujarati Kediyu" }).tap();
+    await page.screenshot({ path: info.outputPath("phone-settings.png") });
+    await expect(
+      page.getByRole("img", { name: "Gujarati Kediyu" }),
+    ).toBeInViewport();
+  });
+});
+
+test("settings place categories to the left and thumbnails below each preview", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Player settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Player settings" });
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 740, height: 360 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const category of ["Avatar", "Patang", "Manjha", "Sky"]) {
+      await settings
+        .getByRole("button", { name: category, exact: true })
+        .click();
+      const nav = (await settings.getByRole("navigation").boundingBox())!;
+      const stage = (await settings
+        .getByRole("region", { name: category + " preview" })
+        .boundingBox())!;
+      const tray = (await settings
+        .getByRole("group", { name: category + " choices" })
+        .boundingBox())!;
+      expect(stage.x).toBeGreaterThanOrEqual(nav.x + nav.width - 1);
+      expect(tray.y).toBeGreaterThanOrEqual(stage.y + stage.height - 1);
+      expect(tray.y + tray.height).toBeCloseTo(size.height, 0);
+      expect(await settings.boundingBox()).toEqual({ x: 0, y: 0, ...size });
+      if (category === "Patang")
+        await page.screenshot({
+          path: info.outputPath("patang-" + size.width + ".png"),
+        });
+    }
+  }
+});

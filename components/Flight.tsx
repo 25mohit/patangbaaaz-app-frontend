@@ -7,13 +7,11 @@ import {
   ArrowDown,
   Wind,
   Clock3,
-  LogOut,
-  MapPin,
   Check,
   Scissors,
 } from "lucide-react";
 import { arena, winds } from "../game/art";
-import { areaName, cities, modes } from "../game/catalog";
+import { modes } from "../game/catalog";
 import { audio } from "../game/audio";
 import { FlightControls, type Control } from "../game/input";
 import {
@@ -36,22 +34,24 @@ interface Props {
   spec: MatchSpec;
   match: MatchTransport;
   loadout: Profile["loadout"];
+  sky: Profile["sky"];
+  outfit: Profile["outfit"];
   paused: boolean;
   onEnd: (s: MatchState) => void;
   onGuide: (complete: boolean) => void;
   onLearned: () => void;
-  onExit: () => void;
 }
 export default function Flight({
   surface,
   spec,
   match: transport,
   loadout,
+  sky,
+  outfit,
   paused,
   onEnd,
   onGuide,
   onLearned,
-  onExit,
 }: Props) {
   const [controls] = useState(() => new FlightControls());
   const trial = transport instanceof FlightGuide ? transport : null;
@@ -64,7 +64,7 @@ export default function Flight({
   useEffect(() => {
     const el = surface.current!;
     let view = scaleCanvas(el),
-      bg = backdrop(view.w, view.h, view.dpr, spec.location, false);
+      bg = backdrop(view.w, view.h, view.dpr, spec.location, false, sky);
     let frame = 0,
       last = 0,
       hudAt = 0,
@@ -75,7 +75,7 @@ export default function Flight({
     function paintRoof() {
       if (!painted) return;
       const c = bg.getContext("2d")!;
-      roofPaint(c, painted, view.w, view.h, spec.location);
+      roofPaint(c, painted, view.w, view.h, spec.location, sky);
     }
     void loadRoof(spec.location.city)
       .then((image) => {
@@ -90,11 +90,11 @@ export default function Flight({
       const { c, w, h } = view;
       c.drawImage(bg, 0, 0, w, h);
       winds(c, w, h, s.time, s.wind);
-      arena(c, w, h, s, loadoutRef.current);
+      arena(c, w, h, s, loadoutRef.current, outfit);
     };
     const observer = new ResizeObserver(() => {
       view = scaleCanvas(el);
-      bg = backdrop(view.w, view.h, view.dpr, spec.location, false);
+      bg = backdrop(view.w, view.h, view.dpr, spec.location, false, sky);
       paintRoof();
       render(transport.snapshot());
     });
@@ -155,7 +155,18 @@ export default function Flight({
       audio.flight(false);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [spec, controls, transport, paused, onEnd, onLearned, surface, trial]);
+  }, [
+    spec,
+    controls,
+    transport,
+    paused,
+    onEnd,
+    onLearned,
+    surface,
+    trial,
+    sky,
+    outfit,
+  ]);
   const isGuide = spec.mode === "guide",
     solo = spec.mode === "free",
     name = isGuide
@@ -171,11 +182,7 @@ export default function Flight({
       : hud.lost === "rival"
         ? "You cut the rival!"
         : "Rival cut your line!"
-    : hud.cross
-      ? "Strings crossed"
-      : solo
-        ? "Open sky"
-        : "Cross the rival’s string";
+    : "Strings crossed";
   const lesson = progress ? lessons[progress.index] : null;
   const complete = progress?.phase === "complete";
   const checked = progress?.phase === "checked";
@@ -234,24 +241,10 @@ export default function Flight({
     </button>
   );
   return (
-    <section className="flight">
-      <div className="section-head">
-        <div>
-          <div className="eyebrow">
-            <MapPin size={13} />
-            {cities[spec.location.city].name} / {areaName(spec.location)}
-          </div>
-          <h1>
-            {name}
-            {spec.mode === "preview" ? " preview" : ""}
-          </h1>
-        </div>
-        {!isGuide && (
-          <button className="outline" onClick={onExit}>
-            <LogOut size={16} /> Exit flight
-          </button>
-        )}
-      </div>
+    <section
+      className={isGuide ? "flight flight-guide" : "flight"}
+      aria-label={name + (spec.mode === "preview" ? " preview" : "")}
+    >
       {progress && lesson && (
         <aside className="trial-coach" aria-label="Practice lesson">
           <div className="trial-heading">
@@ -318,12 +311,14 @@ export default function Flight({
             {hud.wind < 0 ? "← W" : "E →"} ·{" "}
             {Math.round(5 + Math.abs(hud.wind) * 12)} km/h
           </span>
-          <span className="sky-chip">
-            <Clock3 size={14} />
-            {timed(spec.mode) ? Math.ceil(90 - hud.time) + "s" : "Untimed"}
-          </span>
+          {timed(spec.mode) && (
+            <span className="sky-chip">
+              <Clock3 size={14} />
+              {Math.ceil(90 - hud.time)}s
+            </span>
+          )}
         </div>
-        {!isGuide && (
+        {!isGuide && !solo && (hud.lost || hud.cross) && (
           <div className="sky-notice" role="status">
             {msg}
           </div>
@@ -331,7 +326,7 @@ export default function Flight({
       </div>
       <div
         className={
-          "flight-hud" +
+          (solo ? "flight-hud solo-hud" : "flight-hud") +
           (lesson?.control === "pull" || lesson?.control === "release"
             ? " coach-tension"
             : "")
@@ -360,26 +355,28 @@ export default function Flight({
             · Target 47–75%
           </small>
         </div>
-        <div>
-          <span className="eyebrow">Cut progress · {cut}%</span>
-          <progress aria-label="Your cut progress" max="100" value={cut} />
-          <small>
-            {solo
-              ? "Free flight"
-              : "Rival progress · " +
-                Math.min(100, Math.round(hud.rival.progress * 100)) +
-                "%"}
-          </small>
-        </div>
-        <div>
-          <span className="eyebrow">Score</span>
-          <strong className="score">
-            {hud.scores[0]} <em>–</em> {hud.scores[1]}
-          </strong>
-          <small>
-            You / {spec.mode === "preview" ? "Simulated guest" : "Rival"}
-          </small>
-        </div>
+        {!solo && (
+          <>
+            <div>
+              <span className="eyebrow">Cut progress · {cut}%</span>
+              <progress aria-label="Your cut progress" max="100" value={cut} />
+              <small>
+                {"Rival progress · " +
+                  Math.min(100, Math.round(hud.rival.progress * 100)) +
+                  "%"}
+              </small>
+            </div>
+            <div>
+              <span className="eyebrow">Score</span>
+              <strong className="score">
+                {hud.scores[0]} <em>–</em> {hud.scores[1]}
+              </strong>
+              <small>
+                You / {spec.mode === "preview" ? "Simulated guest" : "Rival"}
+              </small>
+            </div>
+          </>
+        )}
       </div>
       <div className="pads">
         <div>

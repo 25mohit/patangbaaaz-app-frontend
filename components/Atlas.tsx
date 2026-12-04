@@ -15,7 +15,10 @@ import {
   type CityId,
   type Mode,
 } from "../game/catalog";
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties, type PointerEvent } from "react";
+export type MapPan = { x: number; y: number };
+// Percentage of the viewport available for dragging in each direction.
+export const mapMargin = 6;
 const rooftops = [
   [22, 54, 22, 39],
   [39, 72, 69, 35],
@@ -24,6 +27,8 @@ const rooftops = [
   [80, 47, 74, 72],
 ];
 interface Props {
+  pan: MapPan;
+  onPan: (pan: MapPan) => void;
   city: CityId | null;
   area: string;
   mode: Mode;
@@ -34,6 +39,8 @@ interface Props {
   launch: () => void;
 }
 export function Atlas({
+  pan,
+  onPan,
   city,
   area,
   mode,
@@ -43,6 +50,41 @@ export function Atlas({
   back,
   launch,
 }: Props) {
+  const drag = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    origin: MapPan;
+  } | null>(null);
+  const moved = useRef(false);
+  function begin(e: PointerEvent<HTMLDivElement>) {
+    if (city || !e.isPrimary || e.button !== 0) return;
+    moved.current = false;
+    drag.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origin: pan,
+    };
+    const target = (e.target as Element).closest("button") ?? e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+  }
+  function move(e: PointerEvent<HTMLDivElement>) {
+    const active = drag.current;
+    if (!active || active.id !== e.pointerId) return;
+    const dx = e.clientX - active.startX,
+      dy = e.clientY - active.startY;
+    if (!moved.current && Math.hypot(dx, dy) < 5) return;
+    moved.current = true;
+    const bound = (v: number) => Math.max(-mapMargin, Math.min(mapMargin, v));
+    onPan({
+      x: bound(active.origin.x + (100 * dx) / e.currentTarget.clientWidth),
+      y: bound(active.origin.y + (100 * dy) / e.currentTarget.clientHeight),
+    });
+  }
+  function end(e: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.id === e.pointerId) drag.current = null;
+  }
   const modeScreen = !!city && !!area;
   const title = !city
     ? "Choose a city"
@@ -105,35 +147,49 @@ export function Atlas({
         </div>
       ) : (
         <>
-          {pins.map(({ name, caption, point, pick }) => (
-            <button
-              key={name}
-              aria-label={caption ? name + ", " + caption : name}
-              className={"atlas-pin " + (city ? "roof-pin" : "city-pin")}
-              style={
-                {
-                  "--x": point[0] + "%",
-                  "--y": point[1] + "%",
-                  "--mx": point[2] + "%",
-                  "--my": point[3] + "%",
-                } as CSSProperties
-              }
-              onClick={pick}
-            >
-              <span className="pin-target">
-                <Flag size={15} />
-              </span>
-              <span className="pin-label">
-                {caption && <small>{caption}</small>}
-                {name}
-              </span>
-            </button>
-          ))}
+          <div
+            className={city ? "roof-map" : "city-map"}
+            onPointerDown={begin}
+            onPointerMove={move}
+            onLostPointerCapture={end}
+            onPointerUp={end}
+            onPointerCancel={end}
+            onClickCapture={(e) => {
+              if (!city && moved.current && e.detail > 0) e.stopPropagation();
+            }}
+          >
+            <div className="map-pins">
+              {pins.map(({ name, caption, point, pick }) => (
+                <button
+                  key={name}
+                  aria-label={caption ? name + ", " + caption : name}
+                  className={"atlas-pin " + (city ? "roof-pin" : "city-pin")}
+                  style={
+                    {
+                      "--x": point[0] + "%",
+                      "--y": point[1] + "%",
+                      "--mx": point[2] + "%",
+                      "--my": point[3] + "%",
+                    } as CSSProperties
+                  }
+                  onClick={pick}
+                >
+                  <span className="pin-target">
+                    <Flag size={15} />
+                  </span>
+                  <span className="pin-label">
+                    {caption && <small>{caption}</small>}
+                    {name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="atlas-legend">
             <Flag size={15} />
             {city
               ? "Select a rooftop to launch from"
-              : "Select a city to explore its rooftops"}
+              : "Drag the map · Select a city"}
           </div>
         </>
       )}

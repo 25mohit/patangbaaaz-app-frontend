@@ -4,7 +4,7 @@ export default defineConfig({
   workers: 1,
   timeout: 160000,
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: "http://localhost:3000",
     viewport: { width: 1440, height: 900 },
   },
   reporter: "list",

@@ -1,4 +1,11 @@
-import { items, itemById } from "./catalog";
+import {
+  items,
+  itemById,
+  skies,
+  outfits,
+  type Sky,
+  type Outfit,
+} from "./catalog";
 export interface Settings {
   muted: boolean;
   music: number;
@@ -7,6 +14,8 @@ export interface Settings {
 export interface Profile {
   version: 1;
   settings: Settings;
+  sky: Sky;
+  outfit: Outfit;
   guide: "new" | "complete" | "dismissed";
   coins: number;
   owned: string[];
@@ -26,6 +35,8 @@ export const saveKey = "patang-league.profile.v1";
 export const starter: Profile = {
   version: 1,
   settings: { muted: false, music: 0.45, effects: 0.65 },
+  sky: "sunset",
+  outfit: "kurta",
   guide: "new",
   coins: 0,
   owned: ["suraj", "cotton"],
@@ -50,6 +61,14 @@ function parse(raw: string | null): Profile {
     return {
       version: 1,
       owned,
+      sky:
+        typeof p.sky === "string" && Object.hasOwn(skies, p.sky)
+          ? p.sky
+          : starter.sky,
+      outfit:
+        typeof p.outfit === "string" && Object.hasOwn(outfits, p.outfit)
+          ? p.outfit
+          : starter.outfit,
       coins: Number.isSafeInteger(p.coins) && p.coins >= 0 ? p.coins : 0,
       guide: ["complete", "dismissed"].includes(p.guide) ? p.guide : "new",
       lastReward: typeof p.lastReward === "string" ? p.lastReward : null,

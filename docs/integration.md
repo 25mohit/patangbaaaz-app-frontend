@@ -86,6 +86,8 @@ The save key is `patang-league.profile.v1`. A fresh save has this shape.
 {
   "version": 1,
   "settings": { "muted": false, "music": 0.45, "effects": 0.65 },
+  "sky": "sunset",
+  "outfit": "kurta",
   "guide": "new",
   "coins": 0,
   "owned": ["suraj", "cotton"],
@@ -93,6 +95,8 @@ The save key is `patang-league.profile.v1`. A fresh save has this shape.
   "lastReward": null
 }
 ```
+
+Sky choices are `sunset`, `blue` and `dusk`. Outfit choices are `kurta` and `kediyu`. Older saves default to sunset and kurta.
 
 Guide states are `new`, `dismissed` and `complete`. Settings volumes range from 0 to 1. `lastReward` stores the most recently credited duel ID, guarding repeated delivery of its finish callback. Corrupt JSON or an unsupported version loads defaults. The reader restores starter items, checks loadout ownership, and normalizes volume and balance. Storage write failure leaves the active session playable in memory.
 

@@ -23,6 +23,7 @@ async function completeControls(p: Page) {
   ).toBeVisible();
 }
 async function leave(p: Page) {
+  await button(p, "Open menu").click();
   await button(p, "Exit flight").click();
   await button(p, "Leave flight").click();
 }
@@ -70,7 +71,7 @@ test("desktop journey, reward, equipment and local rooms", async ({
   await p.locator(".mode-option").filter({ hasText: "Bot Duel" }).click();
   await button(p, "Launch flight").click();
   await button(p, "Skip guide").click();
-  await expect(p.getByRole("heading", { name: "Bot Duel" })).toBeVisible();
+  await expect(p.getByRole("region", { name: "Bot Duel" })).toBeVisible();
   await p.keyboard.down("KeyD");
   await p.keyboard.down("KeyW");
   await p.waitForTimeout(650);
@@ -136,7 +137,7 @@ test("desktop journey, reward, equipment and local rooms", async ({
     } else {
       await button(p, "Start preview").click();
       await expect(
-        p.getByRole("heading", { name: "Multiplayer preview" }),
+        p.getByRole("region", { name: "Multiplayer preview" }),
       ).toBeVisible();
       await leave(p);
     }
@@ -146,8 +147,10 @@ test("desktop journey, reward, equipment and local rooms", async ({
 });
 test("phone deck, free flight and two-thumb input", async ({
   browser,
+  baseURL,
 }, info) => {
   const ctx = await browser.newContext({
+    baseURL,
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     isMobile: true,
@@ -155,7 +158,7 @@ test("phone deck, free flight and two-thumb input", async ({
   });
   try {
     const p = await ctx.newPage();
-    await p.goto("http://127.0.0.1:3000");
+    await p.goto("/");
     await p.evaluate(() => document.fonts.ready);
     await expect(p.locator("canvas")).toHaveCount(1);
     expect(
@@ -215,7 +218,9 @@ test("phone deck, free flight and two-thumb input", async ({
     }
     await button(p, "Continue").click();
     await setup(p, "Free Flight");
-    await expect(p.getByText("Untimed", { exact: true })).toBeVisible();
+    await expect(p.getByRole("region", { name: "Free Flight" })).toBeVisible();
+    await expect(p.getByText("Free Flight", { exact: true })).toHaveCount(0);
+    await expect(p.getByText("In flight", { exact: true })).toHaveCount(0);
     const steer = await button(p, "Steer right").boundingBox(),
       pull = await button(p, "Pull in").boundingBox();
     expect(steer!.width).toBeGreaterThanOrEqual(44);

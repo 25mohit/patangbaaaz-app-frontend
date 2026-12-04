@@ -17,6 +17,14 @@ export const cities = {
   },
 } as const;
 export type CityId = keyof typeof cities;
+export const skies = {
+  sunset: "Golden sunset",
+  blue: "Blue sky",
+  dusk: "Violet dusk",
+} as const;
+export const outfits = { kurta: "Kurta", kediyu: "Gujarati Kediyu" } as const;
+export type Sky = keyof typeof skies;
+export type Outfit = keyof typeof outfits;
 export type Location = { city: CityId; area: string };
 export const areaId = (name: string) => name.toLowerCase().replaceAll(" ", "-");
 export const defaultLocation: Location = {
