@@ -621,23 +621,25 @@ export function pilot(
   poly(c, vest ? "#d19a70" : "#504044", -10, 10, -5, 11, -3, 23, -7, 24);
   line(c, vest ? "#cb9069" : "#393238", 2.8, -14, 24, -17, 24);
   line(c, vest ? "#cb9069" : "#393238", 2.8, -5, 24, -2, 24);
-  poly(c, cloth, -14, -5, -8, -6, -5, 0, -4, 12, -18, 12, -16, 0);
-  poly(
-    c,
-    "rgba(29,35,40,.2)",
-    -14,
-    -4,
-    -12,
-    -2,
-    -13,
-    6,
-    -12,
-    11.5,
-    -17.5,
-    11.5,
-  );
-  line(c, edge, 0.4, -17.4, 10.9, -5, 10.9);
-  poly(c, edge, -11, -5, -7, -5, -5, -1, -7, 1);
+  if (!vest) {
+    poly(c, cloth, -14, -5, -8, -6, -5, 0, -4, 12, -18, 12, -16, 0);
+    poly(
+      c,
+      "rgba(29,35,40,.2)",
+      -14,
+      -4,
+      -12,
+      -2,
+      -13,
+      6,
+      -12,
+      11.5,
+      -17.5,
+      11.5,
+    );
+    line(c, edge, 0.4, -17.4, 10.9, -5, 10.9);
+    poly(c, edge, -11, -5, -7, -5, -5, -1, -7, 1);
+  }
   if (festive) {
     poly(
       c,
@@ -667,6 +669,15 @@ export function pilot(
     line(c, edge, 1, -8, -4, -13, 1, -15, 5);
   }
   if (vest) {
+    c.fillStyle = "#b98361";
+    c.beginPath();
+    c.moveTo(-14.8, -4.7);
+    c.quadraticCurveTo(-11, -7.2, -8, -5);
+    c.quadraticCurveTo(-6.7, -4, -5.8, -0.4);
+    c.lineTo(-7, 4);
+    c.lineTo(-15.8, 4);
+    c.quadraticCurveTo(-16.4, 0, -14.8, -4.7);
+    c.fill();
     poly(
       c,
       "#456074",
@@ -685,32 +696,23 @@ export function pilot(
       -19,
       14,
     );
-    poly(
-      c,
-      "#eadfc6",
-      -14,
-      -5,
-      -12,
-      -3,
-      -10,
-      -4,
-      -8,
-      -5,
-      -8,
-      -1,
-      -5,
-      1,
-      -6,
-      7,
-      -18,
-      7,
-      -16,
-      0,
-    );
+    c.fillStyle = "#eadfc6";
+    c.beginPath();
+    c.moveTo(-14, -5);
+    c.quadraticCurveTo(-11.7, -1.6, -9, -5);
+    c.lineTo(-8, -5);
+    c.quadraticCurveTo(-9, -1.6, -5.8, -0.4);
+    c.bezierCurveTo(-4.8, 2, -6.5, 4.8, -6, 7.3);
+    c.quadraticCurveTo(-11.2, 8, -16.9, 7.3);
+    c.bezierCurveTo(-16.2, 4, -16.5, 2.2, -15.4, 0);
+    c.quadraticCurveTo(-14, -1.6, -14.8, -4.7);
+    c.closePath();
+    c.fill();
     for (const [x, y, r] of [
       [-13, 2, 1.2],
       [-9, 4, 0.8],
       [-15, 5, 0.6],
+      [-7.3, 11.2, 1.15],
     ])
       poly(c, "#b98361", x - r, y, x, y - r, x + r, y - 0.3, x + 0.4, y + r);
   }

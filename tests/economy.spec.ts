@@ -106,14 +106,14 @@ test("account rewards persist once and contact details stay off the public leade
   }
 });
 
-test("torn baniyan can be selected and a duel offers all three difficulty levels", async ({
+test("CHADDI BANIYAN can be selected and a duel offers all three difficulty levels", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Player settings" }).click();
-  await page.getByRole("button", { name: "Torn baniyan & kaccha" }).click();
+  await page.getByRole("button", { name: "CHADDI BANIYAN" }).click();
   await expect(
-    page.getByRole("img", { name: "Torn baniyan & kaccha" }),
+    page.getByRole("img", { name: "CHADDI BANIYAN" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
   for (const name of ["Play now", "Ahmedabad, Gujarat", "Maninagar"])

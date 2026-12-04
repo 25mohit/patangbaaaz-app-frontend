@@ -25,7 +25,7 @@ export const skies = {
 export const outfits = {
   kurta: "Kurta",
   kediyu: "Gujarati Kediyu",
-  banyan: "Torn baniyan & kaccha",
+  banyan: "CHADDI BANIYAN",
 } as const;
 export type Sky = keyof typeof skies;
 export type Outfit = keyof typeof outfits;

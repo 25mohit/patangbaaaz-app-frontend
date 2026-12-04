@@ -80,6 +80,103 @@ class Model {
   }
 }
 
+function cutTear(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  c.save();
+  c.globalCompositeOperation = "destination-out";
+  c.beginPath();
+  c.moveTo(x - width, y + height * 0.4);
+  c.lineTo(x - width * 0.2, y - height);
+  c.lineTo(x + width, y - height * 0.3);
+  c.lineTo(x + width * 0.35, y + height);
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
+function cutoutFabric(canvas: HTMLCanvasElement, color = "#ffffff") {
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.wrapS = T.RepeatWrapping;
+  return new T.MeshStandardMaterial({
+    color,
+    map: texture,
+    roughness: 0.95,
+    alphaTest: 0.5,
+    alphaToCoverage: true,
+    side: T.DoubleSide,
+  });
+}
+
+// Unwrap the vest around the torso with the texture seam down the middle of the back.
+function fittedVest(m: Model, skin: string) {
+  const profile = [
+    [0.275, 1.035],
+    [0.295, 1.065],
+    [0.298, 1.13],
+    [0.29, 1.23],
+    [0.304, 1.36],
+    [0.335, 1.49],
+    [0.345, 1.56],
+    [0.335, 1.62],
+    [0.298, 1.67],
+    [0.236, 1.71],
+    [0.163, 1.737],
+    [0.115, 1.745],
+  ].map(([radius, y]) => new T.Vector2(radius, y));
+  const geometry = new T.LatheGeometry(profile, 64, -Math.PI);
+  const torso = m.mesh(geometry, skin);
+  torso.scale.z = 0.62;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 512;
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = "#eee3c8";
+  c.beginPath();
+  c.moveTo(0, 70);
+  c.bezierCurveTo(90, 70, 122, 5, 183, 5);
+  c.lineTo(354, 5);
+  c.bezierCurveTo(426, 5, 429, 135, 512, 135);
+  c.bezierCurveTo(595, 135, 598, 5, 670, 5);
+  c.lineTo(841, 5);
+  c.bezierCurveTo(902, 5, 934, 70, 1024, 70);
+  c.lineTo(1024, 493);
+  c.quadraticCurveTo(768, 488, 512, 493);
+  c.quadraticCurveTo(256, 498, 0, 493);
+  c.closePath();
+  c.fill();
+
+  c.globalCompositeOperation = "destination-out";
+  for (const x of [256, 768]) {
+    c.beginPath();
+    c.ellipse(x, 112, 104, 102, 0, 0, 2 * Math.PI);
+    c.fill();
+  }
+  for (const [x, y, width, height] of [
+    [454, 256, 26, 20],
+    [607, 374, 20, 14],
+    [489, 414, 12, 9],
+    [66, 235, 35, 23], // Back, just off the centre seam.
+  ])
+    cutTear(c, x, y, width, height);
+
+  const cloth = geometry.clone();
+  const { position, uv } = cloth.attributes;
+  const bottom = profile[0].y,
+    height = profile[profile.length - 1].y - bottom;
+  for (let i = 0; i < position.count; i++)
+    uv.setY(i, (position.getY(i) - bottom) / height);
+  const shirt = new T.Mesh(cloth, cutoutFabric(canvas));
+  shirt.scale.set(1.018, 1, 0.636);
+  m.group.add(shirt);
+}
+
 function dressPilot(m: Model, outfit: Outfit) {
   const vest = outfit === "banyan";
   const festive = outfit === "kediyu";
@@ -93,11 +190,31 @@ function dressPilot(m: Model, outfit: Outfit) {
     m.rod(
       vest ? skin : festive ? cream : "#38464b",
       [x, 0.13, 0],
-      [x, festive ? 0.94 : 0.78, 0],
+      [x, vest || festive ? 0.94 : 0.78, 0],
       0.108,
       0.14,
     );
-    if (vest) m.rod("#486074", [x, 0.64, 0], [x, 1.04, 0], 0.152, 0.177);
+    if (vest) {
+      const shorts = m.rod("#486074", [x, 0.64, 0], [x, 1.04, 0], 0.152, 0.177);
+      if (side === 1) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 512;
+        canvas.height = 256;
+        const c = canvas.getContext("2d")!;
+        c.fillStyle = "white";
+        c.fillRect(0, 0, canvas.width, canvas.height);
+        cutTear(c, 298, 172, 28, 17);
+        // Put the UV seam behind the leg so the tear sits on the outer front thigh.
+        shorts.geometry.rotateY(Math.PI);
+        // Cylinder caps use their own UV layout. Keep the hem and top solid.
+        const leg: T.Mesh = shorts;
+        leg.material = [
+          cutoutFabric(canvas, "#486074"),
+          shorts.material,
+          shorts.material,
+        ];
+      }
+    }
     if (festive) m.oval(cream, [x, 0.62, 0], [0.202, 0.36, 0.175]);
     m.oval(vest ? skin : "#573933", [x, 0.115, 0.078], [0.142, 0.11, 0.243]);
     if (!vest) m.oval("#70483a", [x, 0.09, 0.227], [0.125, 0.067, 0.137]);
@@ -107,48 +224,14 @@ function dressPilot(m: Model, outfit: Outfit) {
     m.cloth(
       "#d8c8a7",
       [
-        [0.34, 1.04],
-        [0.34, 1.1],
+        [0.329, 1.037],
+        [0.323, 1.052],
+        [0.311, 1.068],
+        [0.301, 1.081],
       ],
-      0.6,
+      0.625,
     );
-    m.oval(skin, [0, 1.39, 0], [0.33, 0.37, 0.199]);
-    const shirt = new T.Shape();
-    shirt.moveTo(-0.31, 1.08);
-    shirt.lineTo(0.31, 1.08);
-    shirt.lineTo(0.32, 1.48);
-    shirt.quadraticCurveTo(0.24, 1.52, 0.26, 1.71);
-    shirt.lineTo(0.17, 1.72);
-    shirt.quadraticCurveTo(0, 1.47, -0.17, 1.72);
-    shirt.lineTo(-0.26, 1.71);
-    shirt.quadraticCurveTo(-0.24, 1.52, -0.32, 1.48);
-    shirt.closePath();
-    for (const [x, y, r] of [
-      [-0.12, 1.38, 0.062],
-      [0.17, 1.21, 0.043],
-      [-0.05, 1.16, 0.028],
-    ]) {
-      const tear = new T.Path();
-      tear.moveTo(x - r, y);
-      tear.lineTo(x - r / 3, y + r * 0.8);
-      tear.lineTo(x + r, y + r / 4);
-      tear.lineTo(x + r / 2, y - r);
-      tear.closePath();
-      shirt.holes.push(tear);
-    }
-    const front = new T.ExtrudeGeometry(shirt, {
-      depth: 0.015,
-      bevelEnabled: false,
-    });
-    m.mesh(front, "#eee3c8", [0, 0, 0.201]);
-    m.mesh(new T.ShapeGeometry(shirt), "#e1d5b7", [0, 0, -0.193]);
-    for (const side of [-1, 1])
-      m.panel("#dbceb0", [
-        [side * 0.31, 1.08, -0.193],
-        [side * 0.31, 1.08, 0.201],
-        [side * 0.32, 1.48, 0.201],
-        [side * 0.32, 1.48, -0.193],
-      ]);
+    fittedVest(m, skin);
   } else {
     const hem = festive ? 0.88 : 0.7;
     const flare = festive ? 0.51 : 0.423;
@@ -419,5 +502,8 @@ export function disposeModel(group: T.Group) {
         materials.add(material);
     }
   });
-  materials.forEach((material) => material.dispose());
+  materials.forEach((material) => {
+    if (material instanceof T.MeshStandardMaterial) material.map?.dispose();
+    material.dispose();
+  });
 }
