@@ -1,0 +1,3 @@
+- Want "CHOOSE A CITY" screen to be interactive, right now 2 city (ahmedabad, jaipur) showing there as kind of a map, so want to make it interactive where user can drag map little bit around, as there are only 2 city right now so map/area showing not movie aorund so much.
+- There should be a Seperate settings page/screen where User can select Sky view/color etc, modify or change there patang, mangha from there bought store and there small player avatar dress and dress code, intia;;y i only want boys and there dresses options are Kurta, Gujrati boys/gents dress, 
+- 

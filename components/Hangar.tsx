@@ -1,0 +1,105 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Coins,
+} from "lucide-react";
+import { items, type ShopItem } from "../game/catalog";
+import type { Profile } from "../game/profile";
+interface Props {
+  item: ShopItem;
+  profile: Profile;
+  note: string;
+  select: (item: ShopItem) => void;
+  act: () => void;
+  back: () => void;
+}
+export function Hangar({ item, profile, note, select, act, back }: Props) {
+  const group = items.filter((i) => i.kind === item.kind),
+    index = group.indexOf(item);
+  const owned = profile.owned.includes(item.id),
+    equipped = profile.loadout[item.kind] === item.id;
+  function cycle(direction: number) {
+    select(group[(index + direction + group.length) % group.length]);
+  }
+  return (
+    <section className="hangar">
+      <header className="screen-heading">
+        <button className="back-key" onClick={back}>
+          <ArrowLeft /> Back
+        </button>
+        <div className="overline">Equipment</div>
+        <h1>Kite Shop</h1>
+      </header>
+      <div className="gear-console">
+        <div className="gear-tabs">
+          {(["kite", "reel"] as const).map((k) => (
+            <button
+              key={k}
+              aria-pressed={k === item.kind}
+              onClick={() =>
+                select(items.find((i) => i.id === profile.loadout[k])!)
+              }
+            >
+              {k === "kite" ? "Paper kites" : "Manjha reels"}
+            </button>
+          ))}
+        </div>
+        <div className="item-switch">
+          <button
+            className="icon"
+            aria-label="Previous item"
+            onClick={() => cycle(-1)}
+          >
+            <ChevronLeft />
+          </button>
+          <strong>
+            {String(index + 1).padStart(2, "0")}{" "}
+            <em>/ {String(group.length).padStart(2, "0")}</em>
+          </strong>
+          <button
+            className="icon"
+            aria-label="Next item"
+            onClick={() => cycle(1)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+        <article key={item.id}>
+          <div className="overline">
+            <span className="swatch" style={{ background: item.colors[0] }} />
+            {owned ? "Owned" : item.price + " coins"}
+            {item.price === 0 ? " · Starter" : ""}
+          </div>
+          <h2>{item.name}</h2>
+          <button
+            className="gold-button"
+            disabled={equipped || (!owned && profile.coins < item.price)}
+            onClick={act}
+          >
+            {equipped ? (
+              <>
+                <Check /> Equipped
+              </>
+            ) : owned ? (
+              <>
+                Equip <ArrowRight />
+              </>
+            ) : profile.coins >= item.price ? (
+              <>
+                <Coins /> Buy · {item.price} coins
+              </>
+            ) : (
+              "Need " + (item.price - profile.coins) + " more coins"
+            )}
+          </button>
+        </article>
+        <p className="gear-foot" role="status">
+          {note || "Cosmetic equipment · Equal flight performance"}
+        </p>
+      </div>
+    </section>
+  );
+}
