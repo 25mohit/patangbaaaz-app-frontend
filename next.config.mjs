@@ -1,14 +1,10 @@
 const nextConfig = {
   devIndicators: false,
-  async redirects() {
-    return [
-      { source: "/adming", destination: "/admin/database", permanent: false },
-      {
-        source: "/adming/:path+",
-        destination: "/admin/:path+",
-        permanent: false,
-      },
-    ];
+  async headers() {
+    return ["/admin/:path*", "/api/auth/operations/:path*"].map((source) => ({
+      source,
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    }));
   },
 };
 export default nextConfig;
