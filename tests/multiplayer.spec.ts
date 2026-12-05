@@ -47,6 +47,17 @@ test("two independent accounts share a room, the clock, scores and the next lobb
   baseURL,
 }) => {
   const guest = await newPilotPage(browser, baseURL!, "Dev");
+  const traffic = [page, guest].map((tab) => {
+    const counts = { sync: 0, streams: 0, limited: 0 };
+    tab.on("response", (response) => {
+      if (!response.url().endsWith("/api/auth/pilot/room")) return;
+      if (response.status() === 429) counts.limited++;
+      if (response.request().postDataJSON()?.action === "sync") counts.sync++;
+      if (response.headers()["content-type"]?.includes("application/x-ndjson"))
+        counts.streams++;
+    });
+    return counts;
+  });
   const [hostNotes, guestNotes] = await Promise.all([
     recordRoomSounds(page),
     recordRoomSounds(guest),
@@ -105,6 +116,11 @@ test("two independent accounts share a room, the clock, scores and the next lobb
       .locator("b")
       .allTextContents(),
   );
+  for (const counts of traffic) {
+    expect(counts.streams).toBeGreaterThan(0);
+    expect(counts.limited).toBe(0);
+    expect(counts.sync).toBeLessThan(40);
+  }
   await page.getByRole("button", { name: "Back to lobby" }).click();
   await expect(
     guest.getByRole("heading", { name: "Room lobby" }),

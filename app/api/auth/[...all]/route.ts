@@ -19,6 +19,7 @@ async function handle(request: Request) {
   }
   const upstream = await fetch(backendURL(pathname + search), {
     method: request.method,
+    signal: request.signal,
     headers,
     ...(request.body && { body: request.body, duplex: "half" }),
     redirect: "manual",
@@ -29,6 +30,8 @@ async function handle(request: Request) {
     "content-type",
     "location",
     "retry-after",
+    "x-retry-after",
+    "x-accel-buffering",
     "www-authenticate",
   ]) {
     const value = upstream.headers.get(name);
@@ -36,6 +39,8 @@ async function handle(request: Request) {
   }
   for (const cookie of upstream.headers.getSetCookie())
     outgoing.append("set-cookie", cookie);
+  if (upstream.headers.get("content-type")?.includes("application/x-ndjson"))
+    outgoing.set("cache-control", "no-store, no-transform");
   return new Response(upstream.body, {
     status: upstream.status,
     headers: outgoing,
