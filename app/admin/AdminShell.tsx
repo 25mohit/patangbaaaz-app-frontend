@@ -15,7 +15,7 @@ import { Brand, Login, post, request } from "./AdminAccess";
 
 export type Namespace = {
   name: string;
-  access: "metadata" | "preview" | "manage";
+  access: "metadata" | "read" | "preview" | "manage";
 };
 type Catalog = { database: string; collections: Namespace[] };
 const Session = createContext<{ catalog: Catalog; expire: () => void } | null>(

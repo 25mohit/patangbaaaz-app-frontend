@@ -338,6 +338,9 @@ function Documents({
           {message}
         </p>
       )}
+      {collection.access === "read" && (
+        <p className="dx-caption">Read-only history</p>
+      )}
       {collection.access === "preview" && (
         <p className="dx-caption">Identity metadata · read-only preview</p>
       )}

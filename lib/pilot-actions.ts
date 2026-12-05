@@ -1,5 +1,6 @@
 "use server";
 import { headers } from "next/headers";
+import { forwardClientAddress } from "./api-ingress";
 import { backendURL } from "./backend";
 import type { Level, Step } from "../game/rewards";
 
@@ -20,10 +21,11 @@ interface Wallet {
 async function pilot<T>(path: string, data?: unknown): Promise<T> {
   const incoming = await headers();
   const forwarded = new Headers();
-  for (const name of ["cookie", "origin", "x-forwarded-for"]) {
+  for (const name of ["cookie", "origin"]) {
     const value = incoming.get(name);
     if (value) forwarded.set(name, value);
   }
+  forwardClientAddress(incoming, forwarded);
   if (data !== undefined) forwarded.set("content-type", "application/json");
   const response = await fetch(backendURL("/api/auth/pilot/" + path), {
     method: data === undefined ? "GET" : "POST",

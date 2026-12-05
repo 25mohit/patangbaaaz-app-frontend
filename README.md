@@ -42,7 +42,7 @@ Open **Flight menu → Pilot profile** to verify an email (+100), add an interna
 
 The public **Leaderboard** is available from the main menu and at `/leaderboard`. Rankings use gameplay coins earned before purchases and exclude welcome and profile grants. The backend computes multiplayer results and verifies signed-in Bot Duels by replaying their controls. Each account has one seat per online match.
 
-Set `BACKEND_URL` on the Next.js server if the backend is somewhere other than `http://127.0.0.1:4000`. Configure Google, GitHub, email delivery and the public game origin in `backend/.env`. The backend README covers deployment and importing an existing account database.
+Set `BACKEND_URL` on the Next.js server if the backend is somewhere other than `http://127.0.0.1:4000`. Configure Google, GitHub, email delivery and the public game origin in `backend/.env`. For per-client rate limits behind a CDN, set `TRUSTED_CLIENT_IP_HEADER` on the Next server and the same server-only `PATANG_PROXY_SECRET` on both services. The ingress must overwrite the selected header and restrict direct access to the origin. See the [backend deployment settings](../backend/README.md#security-settings-for-deployment).
 
 Players can choose **Forgot password?** at login. The emailed link works once for 30 minutes. After resetting their password, players sign in again.
 

@@ -3,7 +3,7 @@ import type { MatchSpec, MatchState } from "../game/rules";
 import type { Location } from "../game/catalog";
 import { useEffect } from "react";
 
-let browserId: string | undefined;
+let identity: Promise<void> | undefined;
 let last: { section: string; at: number } | undefined;
 function uuid() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -21,24 +21,28 @@ function uuid() {
     hex.slice(20),
   ].join("-");
 }
-function browser() {
-  if (browserId) return browserId;
-  try {
-    browserId = localStorage.getItem("pilot.analytics.browser") || uuid();
-    localStorage.setItem("pilot.analytics.browser", browserId);
-  } catch {
-    browserId ??= uuid();
-  }
-  return browserId;
+function sendAnalytics(path: string, body: string) {
+  identity ??= fetch("/api/auth/pilot/analytics-session", { method: "POST" })
+    .then((response) => {
+      if (!response.ok) throw new Error("Analytics session unavailable");
+    })
+    .catch((error) => {
+      identity = undefined;
+      throw error;
+    });
+  void identity
+    .then(() =>
+      fetch("/api/auth/pilot/" + path, {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body,
+      }),
+    )
+    .catch(() => {});
 }
-
 function sendClient(data: Record<string, unknown>) {
-  void fetch("/api/auth/pilot/client-event", {
-    method: "POST",
-    keepalive: true,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...data, browser: browser() }),
-  }).catch(() => {});
+  sendAnalytics("client-event", JSON.stringify(data));
 }
 // Reuse the game's render loop; send interval totals rather than individual frame events.
 export function frameSample(mode: string) {
@@ -50,7 +54,6 @@ export function frameSample(mode: string) {
     if (ms >= 1000)
       sendClient({
         kind: "frames",
-        browser: browser(),
         id: uuid(),
         mode,
         frames,
@@ -145,15 +148,9 @@ export function useSectionVisit(section: string | null, location?: Location) {
         visit,
         previous,
         location: city && area ? { city, area } : undefined,
-        browser: browser(),
         visibleMs,
       });
-      void fetch("/api/auth/pilot/visit", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body,
-        keepalive: true,
-      }).catch(() => {});
+      sendAnalytics("visit", body);
       last = { section: section!, at: Date.now() };
     }
     function pause() {

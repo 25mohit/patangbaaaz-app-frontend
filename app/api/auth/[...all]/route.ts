@@ -1,3 +1,4 @@
+import { forwardClientAddress, readApiBody } from "../../../../lib/api-ingress";
 import { backendURL } from "../../../../lib/backend";
 
 async function handle(request: Request) {
@@ -12,16 +13,22 @@ async function handle(request: Request) {
     "sec-fetch-site",
     "sec-fetch-mode",
     "sec-fetch-dest",
-    "x-forwarded-for",
   ]) {
     const value = request.headers.get(key);
     if (value) headers.set(key, value);
   }
+  forwardClientAddress(request.headers, headers);
+  const body = await readApiBody(request, pathname);
+  if (body === false)
+    return Response.json(
+      { message: "Request body too large." },
+      { status: 413, headers: { "cache-control": "no-store" } },
+    );
   const upstream = await fetch(backendURL(pathname + search), {
     method: request.method,
     signal: request.signal,
     headers,
-    ...(request.body && { body: request.body, duplex: "half" }),
+    body,
     redirect: "manual",
     cache: "no-store",
   });
