@@ -95,6 +95,7 @@ test("desktop journey, reward, equipment and local rooms", async ({
   await button(p, "Next item").click();
   const card = p.locator("article").filter({ hasText: "Peacock Blue" });
   await card.getByRole("button", { name: "Buy · 10 coins" }).click();
+  await expect(card.locator("button .coin-shower.outgoing i")).toHaveCount(12);
   await card.getByRole("button", { name: "Equip", exact: true }).click();
   await p.reload();
   await button(p, "Kite shop").click();
@@ -287,6 +288,12 @@ test("fullscreen controls and the exit confirmation work independently", async (
   page,
 }) => {
   await page.goto("/");
+  // A different element can be put in fullscreen by the browser or other UI.
+  await button(page, "Mute sound").click();
+  await page.evaluate(() => document.documentElement.requestFullscreen());
+  await expect(button(page, "Exit fullscreen")).toBeVisible();
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(button(page, "Enter fullscreen")).toBeVisible();
   await button(page, "How to play").click();
   await button(page, "Enter fullscreen").click();
   await button(page, "Exit fullscreen").click();

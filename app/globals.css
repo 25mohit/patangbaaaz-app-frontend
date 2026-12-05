@@ -1,4 +1,12 @@
 :root {
+  --nav-top: max(3.5vh, env(safe-area-inset-top));
+  --nav-left: max(3.8vw, env(safe-area-inset-left));
+  --nav-right: max(3.8vw, env(safe-area-inset-right));
+  --control-width: 40px;
+  --control-height: 39px;
+  --heading-top: calc(
+    var(--nav-top) + var(--control-height) + clamp(15px, 3vh, 36px)
+  );
   --ivory: #fff5d8;
   --gold: #ffd172;
   --ink: #182629;
@@ -95,9 +103,9 @@ svg {
   justify-content: space-between;
   z-index: 4;
   position: absolute;
-  top: max(3.5vh, env(safe-area-inset-top));
-  left: max(3.8vw, env(safe-area-inset-left));
-  right: max(3.8vw, env(safe-area-inset-right));
+  top: var(--nav-top);
+  left: var(--nav-left);
+  right: var(--nav-right);
   pointer-events: none;
 }
 .game-bar button {
@@ -156,11 +164,20 @@ svg {
   height: 16px;
 }
 .top-tools {
+  margin-left: auto;
   gap: 7px;
 }
+.game-bar > .back-key,
+.auth-page > .back-key,
+.multi-header > .back-key {
+  margin: 0;
+  height: var(--control-height);
+  flex-shrink: 0;
+}
+
 .wallet,
 .icon {
-  height: 39px;
+  height: var(--control-height);
   border: 1px solid #eadab76b;
   background: linear-gradient(145deg, #263139e8, #192d35dd);
   color: #fff1ce;
@@ -168,7 +185,7 @@ svg {
   box-shadow: 0 2px 0 #0a14196b;
 }
 .icon {
-  width: 40px;
+  width: var(--control-width);
   justify-content: center;
 }
 button.wallet:hover,
@@ -379,8 +396,8 @@ button.wallet:focus-visible,
 }
 .screen-heading {
   position: absolute;
-  top: 14%;
-  left: 8%;
+  top: var(--heading-top);
+  left: var(--nav-left);
   max-width: 85%;
   text-shadow: 0 2px 7px #152222aa;
 }
@@ -502,7 +519,7 @@ button.wallet:focus-visible,
 .mode-picker,
 .gear-console {
   position: absolute;
-  left: 8%;
+  left: var(--nav-left);
   top: 41%;
   width: min(330px, 82vw);
   display: grid;
@@ -626,8 +643,8 @@ button.wallet:focus-visible,
 }
 .arena-top {
   position: absolute;
-  left: 3.8vw;
-  top: max(3.5vh, env(safe-area-inset-top));
+  left: var(--nav-left);
+  top: calc(var(--nav-top) + var(--control-height) + 8px);
   display: flex;
   gap: 7px;
 }
@@ -746,8 +763,8 @@ progress {
 }
 .result-console {
   position: absolute;
-  left: 8%;
-  top: 23%;
+  left: var(--nav-left);
+  top: var(--heading-top);
   width: min(390px, 85vw);
 }
 .result-console p {
@@ -782,9 +799,6 @@ progress {
 }
 .actions button {
   min-height: 41px;
-}
-.result-console .back-key {
-  margin-top: 13px;
 }
 dialog {
   color: var(--ivory);
@@ -903,10 +917,12 @@ dialog::backdrop {
   font-size: 19px;
 }
 @media (max-width: 680px) {
-  .game-bar {
-    top: max(16px, env(safe-area-inset-top));
-    left: 18px;
-    right: 15px;
+  :root {
+    --nav-top: max(16px, env(safe-area-inset-top));
+    --nav-left: max(16px, env(safe-area-inset-left));
+    --nav-right: max(16px, env(safe-area-inset-right));
+    --control-width: 35px;
+    --control-height: 36px;
   }
   .scene-tag {
     gap: 8px;
@@ -923,12 +939,7 @@ dialog::backdrop {
   .top-tools {
     gap: 5px;
   }
-  .icon {
-    width: 35px;
-    height: 36px;
-  }
   .wallet {
-    height: 36px;
     padding: 0 9px;
   }
   .title-menu {
@@ -969,10 +980,6 @@ dialog::backdrop {
   .location-tag span {
     font-size: 18px;
   }
-  .screen-heading {
-    top: 12%;
-    left: 6%;
-  }
   .screen-heading h1 {
     font-size: 45px;
   }
@@ -1002,7 +1009,6 @@ dialog::backdrop {
   }
   .mode-picker,
   .gear-console {
-    left: 6%;
     top: 41%;
     width: 82vw;
     max-width: 330px;
@@ -1048,10 +1054,6 @@ dialog::backdrop {
     bottom: 166px;
     font-size: 12px;
   }
-  .result-console {
-    left: 7%;
-    top: 20%;
-  }
   .modal-inner {
     padding: 17px;
   }
@@ -1078,16 +1080,10 @@ dialog::backdrop {
     min-height: 31px;
     padding: 3px 12px;
   }
-  .screen-heading {
-    top: 16%;
-  }
   .mode-picker,
   .gear-console {
     left: 52%;
     top: 24%;
-  }
-  .result-console {
-    top: 17%;
   }
   .atlas-legend {
     bottom: 2%;
@@ -1124,14 +1120,8 @@ dialog::backdrop {
   .mode-option {
     min-height: 39px;
   }
-  .screen-heading {
-    top: 11%;
-  }
   .screen-heading h1 {
     font-size: 32px;
-  }
-  .screen-heading .back-key {
-    margin-bottom: 3px;
   }
   .scene-tag {
     font-size: 9px;
@@ -1325,30 +1315,20 @@ dialog::backdrop {
   width: calc(100% + 2 * var(--map-margin));
   height: calc(100% + 2 * var(--map-margin));
 }
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-screen .map-pins {
+    transition: opacity 180ms ease-out;
+  }
+  .world-canvas[data-atlas-entering] ~ .scene-ui .atlas-screen .map-pins {
+    opacity: 0.35;
+  }
+}
 .atlas-screen .screen-heading {
   z-index: 1;
-}
-.scene-flight .game-bar {
-  justify-content: flex-end;
-}
-.top-tools .exit-flight {
-  width: auto;
-  padding-inline: 10px;
-  gap: 5px;
-}
-@media (max-width: 420px) {
-  .scene-flight .arena-top {
-    top: calc(max(16px, env(safe-area-inset-top)) + 45px);
-  }
 }
 .solo-hud {
   grid-template-columns: 1fr;
   width: min(255px, 47%);
-}
-@media (max-width: 680px) {
-  .arena-top {
-    top: max(16px, env(safe-area-inset-top));
-  }
 }
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .flight:not(.flight-guide) .pads {
@@ -1376,8 +1356,8 @@ dialog::backdrop {
 }
 .settings-screen .dialog-head {
   margin: 0;
-  padding: clamp(12px, 2vh, 22px) max(4vw, env(safe-area-inset-right))
-    clamp(12px, 2vh, 22px) max(4vw, env(safe-area-inset-left));
+  padding: var(--nav-top) var(--nav-right) 10px var(--nav-left);
+  align-items: flex-start;
   background: #15272b;
   border-bottom: 1px solid #d6ad685e;
 }
@@ -1658,9 +1638,6 @@ dialog::backdrop {
   }
 }
 @media (max-height: 480px) {
-  .settings-screen .dialog-head {
-    padding-block: 5px;
-  }
   .showroom-nav {
     justify-content: safe center;
   }
@@ -1770,15 +1747,16 @@ dialog::backdrop {
   display: grid;
   align-items: safe center;
   justify-items: center;
-  padding: 70px 16px 30px;
+  padding: var(--heading-top) 16px 30px;
   background:
     linear-gradient(110deg, #17292ded, #12242da8),
     url("/ahmedabad-sunset.webp") center/cover;
 }
 .auth-page > .back-key {
-  position: absolute;
-  top: 16px;
-  left: 4vw;
+  position: fixed;
+  z-index: 1;
+  top: var(--nav-top);
+  left: var(--nav-left);
 }
 .auth-panel {
   width: min(410px, 100%);
@@ -1867,10 +1845,12 @@ dialog::backdrop {
   background:
     linear-gradient(115deg, #172a30ec, #17303b8c),
     var(--roof) center/cover;
-  padding: clamp(12px, 3vw, 40px);
+  padding: var(--nav-top) var(--nav-right) 16px var(--nav-left);
   color: var(--ivory);
 }
 .multi-header {
+  position: sticky;
+  top: var(--nav-top);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1975,7 +1955,7 @@ dialog::backdrop {
 }
 .multi-board {
   position: absolute;
-  top: clamp(65px, 8vh, 90px);
+  top: calc(var(--nav-top) + var(--control-height) + 8px);
   left: clamp(8px, 3vw, 40px);
   background: #14292fe8;
   padding: 8px 12px;
@@ -2021,9 +2001,6 @@ dialog::backdrop {
   font-size: 14px;
 }
 @media (max-width: 650px), (max-height: 500px) {
-  .multi-screen {
-    padding: 10px;
-  }
   .multi-header > span {
     font-size: 12px;
   }
@@ -2032,7 +2009,6 @@ dialog::backdrop {
     gap: 10px;
   }
   .multi-board {
-    top: 51px;
     left: 8px;
     right: 8px;
     display: flex;
@@ -2110,19 +2086,12 @@ dialog::backdrop {
 .profile-step a {
   color: var(--gold);
 }
-.earn-coins ul,
-.pilot-ranks {
+.earn-coins ul {
   margin: 0;
   padding-left: 21px;
 }
-.earn-coins li,
-.pilot-ranks li {
+.earn-coins li {
   padding: 4px 0;
-}
-.pilot-ranks strong {
-  float: right;
-  margin-left: 16px;
-  color: var(--gold);
 }
 .coin-award {
   position: relative;
@@ -2150,23 +2119,26 @@ dialog::backdrop {
   width: 18px;
   height: 18px;
   opacity: 0;
-  animation: pilot-coin-fly 980ms var(--delay) ease-out both;
+  z-index: 1;
+  animation: coin-transfer 690ms var(--delay) ease-in-out both;
 }
-@keyframes pilot-coin-fly {
+.coin-shower.outgoing i {
+  animation-direction: reverse;
+}
+@keyframes coin-transfer {
   0% {
     opacity: 0;
-    transform: translate(0, 8px) scale(0.5);
+    transform: translate(var(--dx), var(--dy)) rotateY(70deg);
   }
-  20% {
+  18% {
     opacity: 1;
   }
-  65% {
+  76% {
     opacity: 1;
-    transform: translate(var(--dx), -42px) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(0, -4px) scale(0.4);
+    transform: translate(-50%, -50%) rotateY(350deg) scale(0.55);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2216,5 +2188,452 @@ dialog::backdrop {
     overflow: auto;
     pointer-events: auto;
     overscroll-behavior: contain;
+  }
+}
+
+.duel-levels small svg {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+
+/* Game sections share the rooftop canvas and the pinned flight controls. */
+.scene-ui[hidden] {
+  display: none;
+}
+.scene-profile .game-bar,
+.scene-leaderboard .game-bar {
+  align-items: center;
+}
+.pilot-section {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow-y: auto;
+  padding-inline: var(--nav-left) var(--nav-right);
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  scrollbar-color: #a78855 #17262c;
+  background:
+    linear-gradient(100deg, #131e29bb, #15212b36 38%, #132127ce 83%),
+    linear-gradient(0deg, #101d25df, transparent 65%);
+}
+.scene-profile .game-bar::before,
+.scene-leaderboard .game-bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -5vh -5vw -12px;
+  background: linear-gradient(#101d25, #16242ced 75%, transparent);
+  pointer-events: none;
+}
+.pilot-section-content {
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: var(--heading-top) 0 max(36px, env(safe-area-inset-bottom));
+}
+.pilot-section-content > h1 {
+  margin: 0 0 22px;
+  font: italic 800 clamp(44px, 6vw, 84px)/0.93 var(--display);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  color: var(--ivory);
+  text-shadow: 0 4px 0 #18283199;
+}
+.locker-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(310px, 0.85fr);
+  gap: clamp(20px, 4vw, 60px);
+  align-items: start;
+}
+.locker-identity {
+  min-width: 0;
+  position: sticky;
+  top: 90px;
+}
+.pilot-name {
+  font: 700 clamp(28px, 3.2vw, 48px)/1 var(--display);
+  overflow-wrap: anywhere;
+  color: var(--gold);
+  text-shadow: 0 2px 6px #17222f;
+}
+.locker-stage {
+  position: relative;
+  isolation: isolate;
+  height: clamp(245px, 40vh, 455px);
+  display: grid;
+  place-items: center;
+}
+.locker-stage .turntable {
+  width: 100%;
+  height: 100%;
+}
+.locker-plinth {
+  position: absolute;
+  bottom: 3%;
+  left: 18%;
+  width: 64%;
+  height: 11%;
+  border: 2px solid #f6d48e;
+  border-radius: 50%;
+  transform: rotate(-3deg);
+  background: radial-gradient(
+    ellipse,
+    #c5a35e66,
+    #33484bdd 60%,
+    #f9c665aa 70%,
+    #454940 72%
+  );
+  box-shadow:
+    0 7px 0 #263b3d,
+    0 12px 14px #142026a1;
+}
+.locker-loadout,
+.locker-stats {
+  display: grid;
+  margin: 0;
+  background: #172b32ed;
+  border-block: 1px solid var(--edge);
+}
+.locker-loadout {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 14px;
+}
+.locker-loadout div,
+.locker-stats div {
+  padding: 14px clamp(8px, 1.4vw, 22px);
+  min-width: 0;
+}
+.locker-loadout div + div,
+.locker-stats div + div {
+  border-left: 1px solid var(--edge);
+}
+.locker-grid dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 11px var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #e3ce9f;
+}
+.locker-grid dt svg {
+  width: 15px;
+  height: 15px;
+}
+.locker-grid dd {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  font: 700 clamp(18px, 2vw, 27px)/1.05 var(--display);
+}
+.locker-record {
+  background: #182a31f5;
+  border-top: 3px solid var(--gold);
+  box-shadow: 0 14px 32px #08161b44;
+}
+.locker-stats {
+  grid-template-columns: repeat(2, 1fr);
+  background: linear-gradient(105deg, #354445, #253639);
+  border-top: 0;
+}
+.locker-stats dd {
+  color: var(--gold);
+  font-size: clamp(32px, 3vw, 45px);
+  font-variant-numeric: tabular-nums;
+}
+.locker-missions {
+  padding: clamp(16px, 2.1vw, 30px);
+}
+.locker-missions header,
+.competition-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.locker-missions h2,
+.standings-field h2 {
+  font: 700 27px var(--display);
+  text-transform: uppercase;
+}
+.locker-missions header span {
+  color: #ffda8b;
+  font-size: 13px;
+}
+.locker-missions progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--gold);
+  margin: 6px 0 14px;
+}
+.locker-missions p {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.competition-summary {
+  flex-wrap: wrap;
+  border-block: 1px solid var(--edge);
+  background: #162931d9;
+  padding: 10px 16px;
+}
+.competition-summary span,
+.competition-summary b {
+  color: var(--gold);
+}
+@media (min-width: 800px) {
+  .standings-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(20px, 3vw, 48px);
+    margin-top: 20px;
+  }
+}
+@media (min-width: 800px) and (min-height: 600px) {
+  .standings-columns > .standings-trophies {
+    position: sticky;
+    top: var(--heading-top);
+  }
+}
+.winner-podium {
+  padding: 25px 3% 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(5px, 1vw, 15px);
+  margin: 0;
+  list-style: none;
+}
+.winner-podium li {
+  --metal: #f7c566;
+  --stand-height: calc(1em + 66px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 1 31%;
+  min-width: 0;
+  text-align: center;
+  color: var(--ivory);
+}
+.winner-podium .place-2 {
+  order: -1;
+  --metal: #bfd3da;
+  --stand-height: calc(1em + 44px);
+}
+.winner-podium .place-3 {
+  --metal: #dfa274;
+  --stand-height: calc(1em + 22px);
+}
+.podium-emblem {
+  width: clamp(48px, 6.4vw, 88px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  transform: rotate(45deg);
+  border: 2px solid var(--metal);
+  color: var(--metal);
+  background: linear-gradient(135deg, #455052, #1b2a33 52%, #293a42 53%);
+  box-shadow:
+    inset 0 0 0 4px #27353d,
+    inset 0 0 0 5px var(--metal),
+    0 6px 14px #0d171ca1;
+  margin: 15px 0 25px;
+}
+.podium-emblem span {
+  transform: rotate(-45deg);
+  font: italic 800 clamp(25px, 4vw, 53px)/1 var(--display);
+}
+.winner-podium h2 {
+  font: 700 clamp(17px, 2.3vw, 32px)/1.05 var(--display);
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 6px #09202b;
+}
+.winner-podium strong {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: #ffe3a4;
+  margin: 7px 0;
+  font-size: clamp(12px, 1.4vw, 17px);
+  text-shadow: 0 1px 5px #081621;
+}
+.winner-podium strong svg {
+  width: 15px;
+  height: 15px;
+}
+.podium-step {
+  margin-top: 6px;
+  width: 100%;
+  min-height: var(--stand-height);
+  padding: 8px 4px;
+  display: grid;
+  align-content: end;
+  justify-content: center;
+  grid-auto-flow: column;
+  align-items: baseline;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--metal) 27%, #20333b),
+    #192b33 72%
+  );
+  border-top: 6px solid var(--metal);
+  border-inline: 1px solid #decba44a;
+  color: var(--metal);
+  font: italic 800 clamp(30px, 4vw, 58px)/1 var(--display);
+}
+.rank-prefix {
+  font-size: 0.5em;
+}
+.standing-you {
+  color: #17272b;
+  background: #ffd47e;
+  font: 700 11px var(--body);
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+.winner-podium .my-standing .podium-step {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.standings-field,
+.standings-empty {
+  background: #152931ed;
+  border-top: 1px solid var(--edge);
+  padding: 16px clamp(14px, 2vw, 28px);
+}
+.personal-standing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 16px clamp(14px, 2vw, 28px);
+  background: #192e36;
+  border-left: 3px solid var(--gold);
+  overflow-wrap: anywhere;
+}
+.personal-standing h2 {
+  font: 700 22px var(--display);
+  text-transform: uppercase;
+}
+.personal-standing p,
+.personal-standing a {
+  display: inline-block;
+  margin: 4px 0 0;
+}
+.personal-standing strong,
+.personal-standing a {
+  color: var(--gold);
+}
+.personal-standing strong {
+  font: 700 clamp(24px, 3vw, 38px)/1 var(--display);
+}
+.standings-field {
+  padding: 0;
+}
+.standings-scroll {
+  max-height: clamp(15rem, 64dvh, 48rem);
+  overflow-y: auto;
+}
+.standings-scroll h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 12px clamp(14px, 2vw, 28px);
+  background: #192e36;
+  border-bottom: 1px solid var(--edge);
+}
+.standings-pagination {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px clamp(14px, 2vw, 28px);
+}
+.standings-pagination button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: #192e36;
+  color: var(--ivory);
+  font: 700 16px var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.standings-pagination button:hover,
+.standings-pagination button:focus-visible {
+  border-color: var(--gold);
+}
+.standings-pagination button[aria-current="page"] {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #192e36;
+}
+@media (max-width: 799px) {
+  .standings-columns .standings-field {
+    margin-top: 16px;
+  }
+}
+.standings-field ol {
+  margin: 0 clamp(14px, 2vw, 28px);
+  padding: 0;
+  list-style: none;
+}
+.standings-field li {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #c6b98840;
+  padding: 12px 4px;
+  overflow-wrap: anywhere;
+}
+.standings-field .my-standing {
+  background: #f7ce6921;
+  box-shadow: inset 3px 0 var(--gold);
+  padding-left: 10px;
+}
+.standing-number,
+.standings-field strong {
+  color: var(--gold);
+}
+.standings-empty {
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  text-align: center;
+  padding-block: 48px;
+}
+.standings-empty > svg {
+  color: var(--gold);
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 740px) {
+  .locker-grid {
+    grid-template-columns: 1fr;
+  }
+  .locker-identity {
+    position: static;
+  }
+  .locker-stage {
+    height: clamp(230px, 35vh, 340px);
+  }
+  .locker-loadout dd {
+    font-size: 18px;
+  }
+  .winner-podium {
+    padding-inline: 0;
+  }
+  .competition-summary {
+    font-size: 14px;
+  }
+}
+@media (max-height: 500px) and (min-width: 741px) {
+  .locker-identity {
+    position: static;
   }
 }

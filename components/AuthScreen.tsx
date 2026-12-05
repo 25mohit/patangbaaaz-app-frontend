@@ -23,6 +23,7 @@ export function AuthScreen({
   );
   const [busy, setBusy] = useState(false);
   const callbackURL = "/" + query;
+  const registrationURL = callbackURL + (query ? "&" : "?") + "welcome=1";
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fields = new FormData(e.currentTarget);
@@ -36,14 +37,14 @@ export function AuthScreen({
             email,
             password,
             name: email.split("@")[0],
-            callbackURL,
+            callbackURL: registrationURL,
           })
         : await authClient.signIn.email({ email, password, callbackURL });
       if (result.error)
         throw new Error(
           result.error.message || "Please check your details and try again.",
         );
-      window.location.replace(callbackURL);
+      window.location.replace(signup ? registrationURL : callbackURL);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -60,6 +61,7 @@ export function AuthScreen({
       const result = await authClient.signIn.social({
         provider,
         callbackURL,
+        newUserCallbackURL: registrationURL,
         errorCallbackURL:
           (signup ? "/signup" : "/login") +
           (query ? query + "&" : "?") +

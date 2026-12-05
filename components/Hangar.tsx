@@ -1,5 +1,6 @@
+import { useState } from "react";
+import { CoinFlight } from "./CoinFeedback";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
   ChevronLeft,
@@ -14,31 +15,31 @@ interface Props {
   profile: Profile;
   note: string;
   select: (item: ShopItem) => void;
-  act: () => void;
-  back: () => void;
+  act: () => Promise<boolean>;
 }
-export function Hangar({
-  guest,
-  item,
-  profile,
-  note,
-  select,
-  act,
-  back,
-}: Props) {
+export function Hangar({ guest, item, profile, note, select, act }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [purchased, setPurchased] = useState("");
+  async function activate() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (await act()) setPurchased(item.id);
+    } finally {
+      setBusy(false);
+    }
+  }
   const group = items.filter((i) => i.kind === item.kind),
     index = group.indexOf(item);
   const owned = profile.owned.includes(item.id),
     equipped = profile.loadout[item.kind] === item.id;
   function cycle(direction: number) {
+    setPurchased("");
     select(group[(index + direction + group.length) % group.length]);
   }
   return (
     <section className="hangar">
       <header className="screen-heading">
-        <button className="back-key" onClick={back}>
-          <ArrowLeft /> Back
-        </button>
         <div className="overline">Equipment</div>
         <h1>Kite Shop</h1>
       </header>
@@ -46,11 +47,13 @@ export function Hangar({
         <div className="gear-tabs">
           {(["kite", "reel"] as const).map((k) => (
             <button
+              disabled={busy}
               key={k}
               aria-pressed={k === item.kind}
-              onClick={() =>
-                select(items.find((i) => i.id === profile.loadout[k])!)
-              }
+              onClick={() => {
+                setPurchased("");
+                select(items.find((i) => i.id === profile.loadout[k])!);
+              }}
             >
               {k === "kite" ? "Paper kites" : "Manjha reels"}
             </button>
@@ -59,6 +62,7 @@ export function Hangar({
         <div className="item-switch">
           <button
             className="icon"
+            disabled={busy}
             aria-label="Previous item"
             onClick={() => cycle(-1)}
           >
@@ -70,6 +74,7 @@ export function Hangar({
           </strong>
           <button
             className="icon"
+            disabled={busy}
             aria-label="Next item"
             onClick={() => cycle(1)}
           >
@@ -86,9 +91,11 @@ export function Hangar({
           <button
             className="gold-button"
             disabled={
-              equipped || (!guest && !owned && profile.coins < item.price)
+              busy ||
+              equipped ||
+              (!guest && !owned && profile.coins < item.price)
             }
-            onClick={act}
+            onClick={activate}
           >
             {equipped ? (
               <>
@@ -111,6 +118,7 @@ export function Hangar({
             ) : (
               "Need " + (item.price - profile.coins) + " more coins"
             )}
+            {purchased === item.id && <CoinFlight outgoing />}
           </button>
         </article>
         <p className="gear-foot" role="status">

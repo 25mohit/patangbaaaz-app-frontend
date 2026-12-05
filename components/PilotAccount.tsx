@@ -1,16 +1,19 @@
 "use client";
-import { useState, useEffect, useCallback, type CSSProperties } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { audio } from "../game/audio";
+import { CoinFlight } from "./CoinFeedback";
 import { Coins } from "lucide-react";
-import {
-  completeProfileStep,
-  leaderboard,
-  myPilot,
-} from "../lib/pilot-actions";
+import { completeProfileStep, myPilot } from "../lib/pilot-actions";
 import { duelPrizes, stepCoins, type Step } from "../game/rewards";
 import { authClient } from "../lib/auth-client";
 
 export type Wallet = Awaited<ReturnType<typeof myPilot>>;
-export function useWallet(id: string | undefined) {
+export function useWallet(
+  id: string | undefined,
+  newPilot: boolean,
+  visible = true,
+) {
+  const announced = useRef(false);
   const [welcome, setWelcome] = useState(false);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [error, setError] = useState("");
@@ -24,21 +27,32 @@ export function useWallet(id: string | undefined) {
     [id],
   );
   const refresh = useCallback(() => {
-    if (id)
-      myPilot()
-        .then((p) => {
-          accept(p);
-          try {
-            const key = "patangbaaaz.welcome-shown." + id;
-            if (p.revision === 0 && !localStorage.getItem(key)) {
-              localStorage.setItem(key, "1");
-              setWelcome(true);
-            }
-          } catch {}
-        })
-        .then(() => setError(""))
-        .catch(() => setError("Could not load your wallet."));
-  }, [id, accept]);
+    if (!id || !visible) return;
+    myPilot()
+      .then((next) => {
+        accept(next);
+        setError("");
+        if (
+          !newPilot ||
+          announced.current ||
+          next.id !== id ||
+          next.revision !== 0
+        )
+          return;
+        announced.current = true;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("welcome");
+        window.history.replaceState(window.history.state, "", url);
+        const key = "patangbaaaz.welcome-shown." + id;
+        try {
+          if (localStorage.getItem(key)) return;
+          localStorage.setItem(key, "1");
+        } catch {}
+        setWelcome(true);
+        audio.coinSound();
+      })
+      .catch(() => setError("Could not load your wallet."));
+  }, [id, accept, visible, newPilot]);
   useEffect(() => {
     refresh();
     window.addEventListener("focus", refresh);
@@ -56,30 +70,13 @@ export function CoinAward({ amount }: { amount: number }) {
   return (
     <div className="reward coin-award" role="status">
       <Coins /> +{amount} coins earned
-      {amount > 0 && (
-        <span className="coin-shower" aria-hidden="true">
-          {Array.from({ length: 12 }, (_, i) => (
-            <i
-              key={i}
-              style={
-                {
-                  "--dx": (i - 5.5) * 11 + "px",
-                  "--delay": (i % 4) * 65 + "ms",
-                } as CSSProperties
-              }
-            >
-              ◆
-            </i>
-          ))}
-        </span>
-      )}
+      {amount > 0 && <CoinFlight />}
     </div>
   );
 }
-export function EarnCoins({ showTitle = true }: { showTitle?: boolean } = {}) {
+export function EarnCoins() {
   return (
     <section className="earn-coins">
-      {showTitle && <h3>How to earn coins</h3>}
       <ul>
         <li>Register a pilot for 1,000 welcome coins.</li>
         <li>
@@ -125,7 +122,7 @@ export function PilotProfile({
       if (step === "email" && !verified) {
         const result = await authClient.sendVerificationEmail({
           email,
-          callbackURL: "/?open=profile",
+          callbackURL: "/profile",
         });
         setNote(
           result.error
@@ -137,7 +134,10 @@ export function PilotProfile({
       const result = await completeProfileStep(step, value);
       accept(result.pilot);
       setNote(result.error);
-      if (result.amount) setAward({ step, amount: result.amount });
+      if (result.amount) {
+        setAward({ step, amount: result.amount });
+        audio.coinSound();
+      }
     } catch {
       setNote("Could not complete this step. Please try again.");
     } finally {
@@ -146,9 +146,6 @@ export function PilotProfile({
   }
   return (
     <div className="pilot-profile">
-      <p>
-        <strong>{wallet.name}</strong> · {wallet.coins.toLocaleString()} coins
-      </p>
       <p>{email}</p>
       <div className="profile-step">
         <strong>Verify email · {stepCoins.email} coins</strong>
@@ -219,65 +216,6 @@ export function PilotProfile({
       </form>
       {note && <p role="status">{note}</p>}
       {award && <CoinAward key={award.step} amount={award.amount} />}
-      <EarnCoins />
     </div>
-  );
-}
-export function Rankings({
-  rows,
-}: {
-  rows: Awaited<ReturnType<typeof leaderboard>>;
-}) {
-  return (
-    <>
-      <p>Ranked by coins earned in completed matches.</p>
-      {rows.length ? (
-        <ol className="pilot-ranks">
-          {rows.map((r, i) => (
-            <li key={i}>
-              <span>{r.name}</span>
-              <strong>{r.earned} coins</strong>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p>
-          No ranked pilots yet. Win a duel or earn coins in multiplayer to
-          appear here.
-        </p>
-      )}
-      <details>
-        <summary>How to earn coins</summary>
-        <EarnCoins showTitle={false} />
-      </details>
-    </>
-  );
-}
-export function RankDialog() {
-  const [rows, setRows] = useState<Awaited<
-      ReturnType<typeof leaderboard>
-    > | null>(null),
-    [error, setError] = useState(false);
-  useEffect(() => {
-    let live = true;
-    leaderboard()
-      .then((v) => {
-        if (live) setRows(v);
-      })
-      .catch(() => {
-        if (live) setError(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return rows ? (
-    <Rankings rows={rows} />
-  ) : (
-    <p role="status">
-      {error
-        ? "Leaderboard unavailable. Try again shortly."
-        : "Loading standings…"}
-    </p>
   );
 }

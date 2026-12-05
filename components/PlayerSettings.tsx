@@ -40,7 +40,7 @@ function lookName(look: Look) {
   return look.item.name;
 }
 
-function ArtPreview({
+export function ArtPreview({
   look,
   location,
   className,

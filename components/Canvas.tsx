@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { background, kite, opening, tintSky, winds } from "../game/art";
 import {
+  cities,
   defaultLocation,
   type CityId,
   type Location,
@@ -10,7 +11,14 @@ import {
 } from "../game/catalog";
 
 export type Surface = RefObject<HTMLCanvasElement | null>;
-export type Scene = "title" | "cities" | "areas" | "mode" | "shop" | "result";
+export type Scene =
+  | "clubhouse"
+  | "title"
+  | "cities"
+  | "areas"
+  | "mode"
+  | "shop"
+  | "result";
 const paintings = new Map<string, Promise<HTMLImageElement>>();
 export function imageAsset(name: string) {
   let pending = paintings.get(name);
@@ -95,12 +103,12 @@ function drawMap(
   w: number,
   h: number,
   city: CityId | null,
-  progress = 1,
 ) {
   const iw = img.naturalWidth,
     ih = img.naturalHeight,
     portrait = iw < ih;
-  const zoom = city ? 1 + progress * (portrait ? 1.25 : 1.05) : 1;
+  c.imageSmoothingQuality = "high";
+  const zoom = city ? (portrait ? 2.25 : 2.05) : 1;
   const sw = iw / zoom,
     sh = ih / zoom;
   const x = city === "ahmedabad" ? 0.24 : 0.75,
@@ -109,6 +117,89 @@ function drawMap(
     sy = Math.max(0, Math.min(ih - sh, ih * y - sh / 2));
   c.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 }
+function pinOrigin(pin: Element, bounds: DOMRect) {
+  const target = (
+    pin.querySelector(".pin-target") ?? pin
+  ).getBoundingClientRect();
+  return {
+    x: (target.left + target.width / 2 - bounds.left) / bounds.width,
+    y: (target.top + target.height / 2 - bounds.top) / bounds.height,
+  };
+}
+
+// Capture the visible crop before the draggable atlas changes size.
+export function captureCityMap(
+  canvas: HTMLCanvasElement | null,
+  city: CityId,
+  pin?: HTMLButtonElement,
+) {
+  const stage = canvas?.parentElement;
+  if (!stage || !canvas) return null;
+  const map = canvas.getBoundingClientRect();
+  const viewport = stage.getBoundingClientRect();
+  if (!map.width || !map.height || !viewport.width || !viewport.height)
+    return null;
+  const scaleX = canvas.width / map.width;
+  const scaleY = canvas.height / map.height;
+  const image = document.createElement("canvas");
+  image.width = Math.round(viewport.width * scaleX);
+  image.height = Math.round(viewport.height * scaleY);
+  image
+    .getContext("2d")!
+    .drawImage(
+      canvas,
+      (viewport.left - map.left) * scaleX,
+      (viewport.top - map.top) * scaleY,
+      viewport.width * scaleX,
+      viewport.height * scaleY,
+      0,
+      0,
+      image.width,
+      image.height,
+    );
+  return { image, city, origin: pin ? pinOrigin(pin, viewport) : null };
+}
+
+function paintCityReveal(
+  c: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  regional: HTMLCanvasElement,
+  rooftops: HTMLCanvasElement,
+  origin: { x: number; y: number },
+  rooftopBounds: { x: number; y: number; width: number; height: number },
+  progress: number,
+) {
+  const x = origin.x * w,
+    y = origin.y * h;
+  const eased = progress * progress * (3 - 2 * progress);
+  const zoom = 1 + 0.12 * eased;
+  c.drawImage(regional, x * (1 - zoom), y * (1 - zoom), w * zoom, h * zoom);
+  if (progress > 0) {
+    const reach = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+    const feather = reach * 0.23;
+    const edge = (reach + feather) * eased;
+    const mask = c.createRadialGradient(
+      x,
+      y,
+      Math.max(0, edge - feather),
+      x,
+      y,
+      edge,
+    );
+    mask.addColorStop(0, "black");
+    mask.addColorStop(1, "transparent");
+    c.save();
+    c.globalCompositeOperation = "destination-out";
+    c.fillStyle = mask;
+    const { x: left, y: top, width, height } = rooftopBounds;
+    c.fillRect(left, top, width, height);
+    c.globalCompositeOperation = "destination-over";
+    c.drawImage(rooftops, left, top, width, height);
+    c.restore();
+  }
+}
+
 function shade(
   c: CanvasRenderingContext2D,
   w: number,
@@ -181,6 +272,7 @@ export function displayItem(
 interface SceneProps {
   onReady: () => void;
   surface: Surface;
+  cityDepartureRef: RefObject<ReturnType<typeof captureCityMap>>;
   scene: Scene;
   location: Location;
   city: CityId | null;
@@ -190,6 +282,7 @@ interface SceneProps {
 export function ScenePainter({
   onReady,
   surface,
+  cityDepartureRef,
   scene,
   location,
   city,
@@ -200,16 +293,46 @@ export function ScenePainter({
   useEffect(() => {
     palette.current = item;
   }, [item]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = surface.current!;
+    const closing = scene === "cities";
+    if (scene !== "areas" && !closing) cityDepartureRef.current = null;
+    let departure = cityDepartureRef.current;
+    if (departure) canvas.setAttribute("data-atlas-entering", "");
     let view = scaleCanvas(canvas),
-      cache = backdrop(view.w, view.h, view.dpr, location),
+      cache = document.createElement("canvas"),
       picture: HTMLImageElement | undefined,
+      cityMap: HTMLImageElement | undefined,
       live = true,
       frame = 0;
+    function transitionLayout() {
+      if (!closing || !departure) {
+        return {
+          origin: departure?.origin,
+          bounds: { x: 0, y: 0, width: view.w, height: view.h },
+        };
+      }
+      // On the city screen the draggable canvas extends beyond the viewport.
+      const stage = canvas.parentElement!;
+      const rect = canvas.getBoundingClientRect();
+      const viewport = stage.getBoundingClientRect();
+      const pin = stage.querySelector(`[data-city="${departure.city}"]`);
+      return {
+        origin: pin && pinOrigin(pin, rect),
+        bounds: {
+          x: viewport.left - rect.left,
+          y: viewport.top - rect.top,
+          width: viewport.width,
+          height: viewport.height,
+        },
+      };
+    }
+    let layout = transitionLayout();
     const map = scene === "cities" || scene === "areas";
-    let key = "",
-      zoomStarted = 0;
+    let key = "";
+    let revealStart: number | null = null;
+    const revealDuration = 620;
+    if (!departure) cachePainting();
     const aim = { x: 0, y: 0 },
       target = { x: 0, y: 0 };
     function pointer(e: PointerEvent) {
@@ -229,7 +352,7 @@ export function ScenePainter({
 
     function cachePainting() {
       const { w, h, dpr } = view;
-      if (!picture) {
+      if (!picture && !cityMap) {
         cache = backdrop(w, h, dpr, location, true, map ? "sunset" : sky);
         return;
       }
@@ -237,21 +360,45 @@ export function ScenePainter({
       cache.height = Math.round(h * dpr);
       const ctx = cache.getContext("2d")!;
       ctx.scale(dpr, dpr);
-      if (map) drawMap(ctx, picture, w, h, scene === "areas" ? city : null);
-      else roofPaint(ctx, picture, w, h, location, sky);
+      ctx.imageSmoothingQuality = "high";
+      if (cityMap) cover(ctx, cityMap, w, h, 0.5);
+      else if (map && picture)
+        drawMap(ctx, picture, w, h, scene === "areas" ? city : null);
+      else if (picture) roofPaint(ctx, picture, w, h, location, sky);
       shade(ctx, w, h, map);
     }
     function paint(ms: number) {
       const { c, w, h } = view,
         t = ms / 1000;
-      if (picture && zoomStarted && ms < zoomStarted + 360) {
-        const progress = Math.max(0, (ms - zoomStarted) / 360);
-        drawMap(c, picture, w, h, city, 1 - (1 - progress) ** 3);
-        shade(c, w, h, true);
-        return;
+      if (departure) {
+        const progress =
+          revealStart === null
+            ? 0
+            : Math.min(1, Math.max(0, (ms - revealStart) / revealDuration));
+        if (progress < 1) {
+          if (revealStart === null || !layout.origin) {
+            const { x, y, width, height } = layout.bounds;
+            c.drawImage(departure.image, x, y, width, height);
+          } else {
+            paintCityReveal(
+              c,
+              w,
+              h,
+              closing ? cache : departure.image,
+              closing ? departure.image : cache,
+              layout.origin,
+              layout.bounds,
+              closing ? 1 - progress : progress,
+            );
+          }
+          if (progress >= 0.6) canvas.removeAttribute("data-atlas-entering");
+          return;
+        }
+        departure = cityDepartureRef.current = null;
+        canvas.removeAttribute("data-atlas-entering");
       }
       c.drawImage(cache, 0, 0, w, h);
-      if (map) return;
+      if (map || scene === "clubhouse") return;
       winds(c, w, h, t, 0.6);
       if (scene === "shop") {
         const small = w < 680;
@@ -271,7 +418,10 @@ export function ScenePainter({
     }
     function draw(ms: number) {
       paint(ms);
-      if (!map || (zoomStarted && ms < zoomStarted + 360))
+      if (
+        (!map && scene !== "clubhouse") ||
+        (departure && revealStart !== null)
+      )
         frame = requestAnimationFrame(draw);
     }
     function load() {
@@ -282,41 +432,58 @@ export function ScenePainter({
         : location.city + "-sunset";
       if (key === name) return;
       key = name;
-      void imageAsset(name)
-        .then((image) => {
-          if (!live || key !== name) return;
-          picture = image;
-          cachePainting();
-          zoomStarted =
-            scene === "areas" &&
-            !matchMedia("(prefers-reduced-motion: reduce)").matches
-              ? performance.now()
-              : 0;
-          cancelAnimationFrame(frame);
-          draw(performance.now());
-          onReady();
-        })
-        .catch(() => {
-          if (live && key === name) onReady();
-        });
+      const detail =
+        scene === "areas" && city ? imageAsset(city + "-atlas") : null;
+      void Promise.all([
+        imageAsset(name).catch(() => undefined),
+        detail?.catch(() => undefined),
+      ]).then(([image, detailImage]) => {
+        if (!live || key !== name) return;
+        picture = image;
+        cityMap = detailImage;
+        cachePainting();
+        if (
+          departure &&
+          matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          departure = cityDepartureRef.current = null;
+          canvas.removeAttribute("data-atlas-entering");
+        }
+        if (departure && revealStart === null) revealStart = performance.now();
+        cancelAnimationFrame(frame);
+        draw(performance.now());
+        onReady();
+      });
     }
     const observer = new ResizeObserver(() => {
+      if (
+        view.w === canvas.clientWidth &&
+        view.h === canvas.clientHeight &&
+        view.dpr === (window.devicePixelRatio || 1)
+      )
+        return;
       view = scaleCanvas(canvas);
-      cachePainting();
+      layout = transitionLayout();
+      if (!departure || revealStart !== null) cachePainting();
       load();
       paint(performance.now());
     });
     observer.observe(canvas);
+    if (scene === "cities") {
+      for (const id of Object.keys(cities))
+        void imageAsset(id + "-atlas").catch(() => {});
+    }
     load();
     draw(performance.now());
     return () => {
       live = false;
+      canvas.removeAttribute("data-atlas-entering");
       cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener("pointermove", pointer);
       canvas.removeEventListener("pointerleave", release);
       canvas.removeEventListener("pointerup", release);
     };
-  }, [surface, scene, location, city, sky, onReady]);
+  }, [surface, scene, location, city, sky, onReady, cityDepartureRef]);
   return null;
 }

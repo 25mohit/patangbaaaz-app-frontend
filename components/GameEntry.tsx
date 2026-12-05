@@ -30,7 +30,7 @@ function startupTasks() {
     Promise.resolve().then(() => profiles.read()),
   ];
 }
-export function GameEntry() {
+export function GameEntry({ newPilot }: { newPilot: boolean }) {
   const { data: session, isPending } = authClient.useSession();
   const accountId = session?.user.id ?? "";
   const scope = useSyncExternalStore(
@@ -81,6 +81,7 @@ export function GameEntry() {
     <>
       {assetsReady && scope === accountId && (painted || !isPending) && (
         <League
+          newPilot={newPilot}
           starting={!painted}
           key={session?.user.id || "guest"}
           user={session?.user}

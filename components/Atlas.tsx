@@ -1,7 +1,7 @@
 import {
-  ArrowLeft,
   ArrowRight,
   Compass,
+  Coins,
   Feather,
   Flag,
   LockKeyhole,
@@ -38,10 +38,9 @@ interface Props {
   city: CityId | null;
   area: string;
   mode: Mode;
-  selectCity: (c: CityId) => void;
+  selectCity: (c: CityId, pin: HTMLButtonElement) => void;
   selectArea: (a: string) => void;
   selectMode: (m: Mode) => void;
-  back: () => void;
   launch: () => void;
 }
 export function Atlas({
@@ -56,7 +55,6 @@ export function Atlas({
   selectCity,
   selectArea,
   selectMode,
-  back,
   launch,
 }: Props) {
   const drag = useRef<{
@@ -102,12 +100,14 @@ export function Atlas({
       : "Choose your flight";
   const pins = !city
     ? (Object.keys(cities) as CityId[]).map((id, i) => ({
+        cityId: id,
         name: cities[id].name,
         caption: cities[id].region,
         point: i ? [74, 38, 80, 38] : [25, 67, 23, 65],
-        pick: () => selectCity(id),
+        pick: (pin: HTMLButtonElement) => selectCity(id, pin),
       }))
     : cities[city].areas.map((name, i) => ({
+        cityId: undefined,
         name,
         caption: "",
         point: rooftops[i],
@@ -119,10 +119,6 @@ export function Atlas({
       aria-label={title}
     >
       <header className="screen-heading">
-        <button className="back-key" onClick={back}>
-          <ArrowLeft />{" "}
-          {modeScreen ? "Rooftops" : city ? "Cities" : "Main menu"}
-        </button>
         <div className="overline">
           <Compass /> {city ? cities[city].name : "Flight atlas"}
           {modeScreen && " / " + areaName({ city, area })}
@@ -164,7 +160,10 @@ export function Atlas({
                   aria-pressed={level === l}
                   onClick={() => selectLevel(l)}
                 >
-                  {l} <small>+{duelPrizes[l]}</small>
+                  {l}{" "}
+                  <small>
+                    +{duelPrizes[l]} <Coins role="img" aria-label="coins" />
+                  </small>
                 </button>
               ))}
             </fieldset>
@@ -188,9 +187,10 @@ export function Atlas({
             }}
           >
             <div className="map-pins">
-              {pins.map(({ name, caption, point, pick }) => (
+              {pins.map(({ cityId, name, caption, point, pick }) => (
                 <button
                   key={name}
+                  data-city={cityId}
                   aria-label={caption ? name + ", " + caption : name}
                   title={
                     guest && city && areaId(name) !== guestRooftop(city)
@@ -206,7 +206,7 @@ export function Atlas({
                       "--my": point[3] + "%",
                     } as CSSProperties
                   }
-                  onClick={pick}
+                  onClick={(event) => pick(event.currentTarget)}
                 >
                   <span className="pin-target">
                     <Flag size={15} />

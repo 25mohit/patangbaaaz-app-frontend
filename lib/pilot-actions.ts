@@ -41,8 +41,81 @@ async function pilot<T>(path: string, data?: unknown): Promise<T> {
 export async function myPilot() {
   return pilot<Wallet>("wallet");
 }
-export async function leaderboard() {
-  return pilot<{ name: string; earned: number }[]>("rankings");
+interface Standing {
+  name: string;
+  earned: number;
+  rank: number;
+  mine: boolean;
+}
+function sampleStandings(): Standing[] {
+  const rooftops = [
+    "Sabarmati",
+    "Johari",
+    "Maninagar",
+    "Bopal",
+    "Vastrapur",
+    "Chandpole",
+    "Navrangpura",
+    "Shahpur",
+    "Mansarovar",
+    "Sanganer",
+    "Malviya",
+    "Amer",
+  ];
+  const callsigns = [
+    "Flyer",
+    "Falcon",
+    "Glider",
+    "Ace",
+    "Kitehawk",
+    "Comet",
+    "Swift",
+    "Sparrow",
+    "Kestrel",
+    "Harrier",
+  ];
+  return callsigns.flatMap((callsign, group) =>
+    rooftops.map((rooftop, index) => {
+      const rank = group * rooftops.length + index + 1;
+      return {
+        name: rooftop + " " + callsign,
+        earned: (rooftops.length * callsigns.length + 1 - rank) * 25,
+        rank,
+        mine: rank === 8,
+      };
+    }),
+  );
+}
+interface StandingsPage {
+  podium: Standing[];
+  field: Standing[];
+  own: Standing | null;
+  total: number;
+  pageSize: number;
+}
+
+export async function leaderboard(page: number, preview: boolean) {
+  const live = await pilot<StandingsPage>("standings?page=" + page).catch(
+    () => null,
+  );
+  const samplesEnabled = process.env.NODE_ENV !== "production";
+  const sample = samplesEnabled && (preview || !live?.total);
+  const data = sample ? sampleStandings() : null;
+  if (!live && !data) return null;
+  const pageSize = live?.pageSize ?? 50;
+  const total = data?.length ?? live!.total;
+  const pages = Math.max(1, Math.ceil((total - 3) / pageSize));
+  const offset = 3 + (page - 1) * pageSize;
+  return {
+    podium: data ? data.slice(0, 3) : live!.podium,
+    field: data ? data.slice(offset, offset + pageSize) : live!.field,
+    own: data ? data.find((pilot) => pilot.mine) : live!.own,
+    liveAvailable: live !== null,
+    sample,
+    canPreview: samplesEnabled && !!live?.total,
+    page,
+    pages,
+  };
 }
 export async function completeProfileStep(step: Step, value: string) {
   return pilot<{ pilot: Wallet; amount: number; error: string }>(

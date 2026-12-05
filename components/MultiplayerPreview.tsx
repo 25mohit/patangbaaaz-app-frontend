@@ -27,6 +27,7 @@ import {
 import { matchCoins } from "../game/rewards";
 import { beginRound, settleRound } from "../lib/pilot-actions";
 import { CoinAward, type Wallet } from "./PilotAccount";
+import { audio } from "../game/audio";
 import { PreviewRoom } from "../game/previewRoom";
 import { FlightControls, type Control } from "../game/input";
 import { kite, pilot } from "../game/art";
@@ -212,6 +213,18 @@ export function MultiplayerPreview({
     void permit.current.catch(() => {});
   }, [roundId]);
   const finalMatch = done ? match : null;
+  const sounded = useRef("");
+  useEffect(() => {
+    if (!finalMatch || sounded.current === finalMatch.id) return;
+    sounded.current = finalMatch.id;
+    audio.cue(
+      finalMatch.winner === client.id
+        ? "win"
+        : finalMatch.winner
+          ? "loss"
+          : "draw",
+    );
+  }, [finalMatch, client.id]);
   useEffect(() => {
     if (!finalMatch || finalMatch.id === receipt?.id) return;
     let live = true;
@@ -222,6 +235,7 @@ export function MultiplayerPreview({
         const result = await settleRound(claim);
         if (live) {
           onPaid(result.pilot);
+          if (result.amount > 0) audio.coinSound();
           setReceipt({ id: finalMatch!.id, amount: result.amount });
           setFailure(false);
         }

@@ -19,17 +19,12 @@ import {
   UserRound,
   ChevronRight,
   Compass,
-  Maximize,
-  Minimize,
   LogOut,
   Diamond,
-  Menu,
   Play,
   RotateCcw,
   ShoppingBag,
   SlidersHorizontal,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import {
@@ -43,6 +38,12 @@ import {
   type Mode,
 } from "../game/catalog";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { PilotSection } from "./PilotSection";
+import { PilotLocker } from "./PilotLocker";
+import { Standings } from "./Standings";
+import { GameBar } from "./GameBar";
+import { useGameAudio } from "./useGameAudio";
 import { authClient } from "../lib/auth-client";
 import { entryQuery, guestRooftop, type Entry } from "../game/access";
 import { FlightGuide } from "../game/guide";
@@ -56,18 +57,12 @@ import {
   type MatchSpec,
   type MatchState,
 } from "../game/rules";
-import { ScenePainter } from "./Canvas";
+import { captureCityMap, ScenePainter } from "./Canvas";
 import { Atlas, mapMargin } from "./Atlas";
 import { PlayerSettings } from "./PlayerSettings";
 import { Hangar } from "./Hangar";
 import Flight from "./Flight";
-import {
-  CoinAward,
-  EarnCoins,
-  PilotProfile,
-  RankDialog,
-  useWallet,
-} from "./PilotAccount";
+import { CoinAward, EarnCoins, useWallet } from "./PilotAccount";
 import { beginRound, buyGear, settleRound } from "../lib/pilot-actions";
 import { duelPrizes, type Level, type MatchClaim } from "../game/rewards";
 import { MultiplayerPreview } from "./MultiplayerPreview";
@@ -121,8 +116,7 @@ type Dialog =
   | "guide"
   | "menu"
   | "leave"
-  | "profile"
-  | "leaderboard"
+  | "browserFullscreen"
   | "earnCoins"
   | "account"
   | null;
@@ -130,26 +124,39 @@ interface FlightSession {
   spec: MatchSpec;
   transport: MatchTransport;
 }
+type PilotDestination = "profile" | "leaderboard";
 type Screen = "deck" | "atlas" | "flight" | "shop" | "result";
 export default function League({
   user,
   entry,
   onReady,
   starting,
+  newPilot,
 }: {
+  newPilot: boolean;
   starting: boolean;
   user?: { id: string; email: string; emailVerified: boolean };
   entry: Entry | null;
   onReady: () => void;
 }) {
+  const path = usePathname();
+  const section =
+    path === "/profile"
+      ? "profile"
+      : path === "/leaderboard"
+        ? "leaderboard"
+        : null;
+  const sectionTitle = section === "profile" ? "Pilot profile" : "Leaderboard";
+  function backFromSection() {
+    if (window.history.state?.pilotFromGame) window.history.back();
+    else window.history.replaceState(null, "", "/");
+  }
   const signedIn = !!user;
-  const {
-    wallet,
-    accept,
-    refresh,
-    welcome,
-    error: walletError,
-  } = useWallet(user?.id);
+  const { wallet, accept, welcome, refresh, error } = useWallet(
+    user?.id,
+    newPilot,
+    !starting,
+  );
   const [level, setLevel] = useState<Level>("easy");
   const [paid, setPaid] = useState<number | null>(null);
   const [payError, setPayError] = useState(false);
@@ -194,9 +201,7 @@ export default function League({
       entry?.open === "atlas" || entry?.open === "shop" ? entry.open : "deck",
     ),
     [dialog, setDialog] = useState<Dialog>(
-      (entry?.open === "profile" && signedIn) ||
-        entry?.open === "leaderboard" ||
-        entry?.open === "settings" ||
+      entry?.open === "settings" ||
         entry?.open === "guide" ||
         entry?.open === "help"
         ? entry.open
@@ -211,70 +216,103 @@ export default function League({
   const [result, setResult] = useState<MatchState | null>(null);
   const [shopId, setShopId] = useState("suraj"),
     [shopFrom, setShopFrom] = useState<Screen>("deck");
+  const cityDepartureRef = useRef<ReturnType<typeof captureCityMap>>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const guideReturn = useRef<{
     screen: Screen;
     flight: FlightSession | null;
   } | null>(entry?.open === "guide" ? { screen: "deck", flight: null } : null);
-  const [leaveTo, setLeaveTo] = useState<Screen>("atlas");
-  const requestLeave = useCallback((destination: Screen = "atlas") => {
-    setLeaveTo(destination);
-    setDialog("leave");
-  }, []);
+  const [leaveTo, setLeaveTo] = useState<Screen | PilotDestination>("atlas");
+  const requestLeave = useCallback(
+    (destination: Screen | PilotDestination = "atlas") => {
+      setLeaveTo(destination);
+      setDialog("leave");
+    },
+    [],
+  );
   const [shopNote, setShopNote] = useState("");
   useEffect(() => {
     audio.configure(profile.settings);
   }, [profile.settings]);
-  useEffect(() => {
-    const resume = () => {
-      if (!document.hidden && navigator.userActivation?.hasBeenActive)
-        audio.unlock();
-    };
-    document.addEventListener("pointerdown", audio.unlock);
-    document.addEventListener("keydown", audio.unlock);
-    document.addEventListener("click", audio.unlock);
-    document.addEventListener("visibilitychange", resume);
-    return () => {
-      document.removeEventListener("pointerdown", audio.unlock);
-      document.removeEventListener("keydown", audio.unlock);
-      document.removeEventListener("click", audio.unlock);
-      document.removeEventListener("visibilitychange", resume);
-      audio.dispose();
-    };
-  }, []);
+  useGameAudio();
+  function openPilotSection(page: PilotDestination) {
+    if (screen === "flight") requestLeave(page);
+    else {
+      setDialog(null);
+      window.history.pushState({ pilotFromGame: true }, "", "/" + page);
+    }
+  }
   const surface = useRef<HTMLCanvasElement>(null);
   const root = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [canExpand, setCanExpand] = useState(false);
   const exitingViaFullscreenButton = useRef(false);
+  const observedWindowChrome = useRef(false);
   useEffect(() => {
-    let wasFullscreen = document.fullscreenElement === root.current;
+    const displayMode = matchMedia("(display-mode: fullscreen)");
+    let wasDocumentFullscreen = !!document.fullscreenElement;
     const sync = () => {
-      const fullscreen = document.fullscreenElement === root.current;
+      // Desktop browser shortcuts can resize the window without dispatching
+      // fullscreenchange or giving the page a fullscreenElement.
+      const display = window.screen;
       if (
-        wasFullscreen &&
-        !fullscreen &&
+        !document.fullscreenElement &&
+        !displayMode.matches &&
+        window.innerHeight < window.outerHeight &&
+        window.innerHeight < display.height
+      ) {
+        observedWindowChrome.current = true;
+      }
+      const fillsScreen =
+        matchMedia("(pointer: fine)").matches &&
+        (observedWindowChrome.current ||
+          display.availHeight < display.height ||
+          display.availWidth < display.width) &&
+        Math.abs(window.innerWidth - display.width) <= 1 &&
+        Math.abs(window.innerHeight - display.height) <= 1 &&
+        Math.abs(window.outerHeight - display.height) <= 1;
+      const browserFullscreen = displayMode.matches || fillsScreen;
+      setExpanded(!!document.fullscreenElement || browserFullscreen);
+      setCanExpand(!!document.fullscreenEnabled || browserFullscreen);
+    };
+    const change = () => {
+      const active = !!document.fullscreenElement;
+      if (
+        wasDocumentFullscreen &&
+        !active &&
         !exitingViaFullscreenButton.current &&
         screen === "flight" &&
         !dialog &&
+        !section &&
         document.visibilityState === "visible"
-      ) {
+      )
         requestLeave();
-      }
-      wasFullscreen = fullscreen;
+      wasDocumentFullscreen = active;
       exitingViaFullscreenButton.current = false;
-      setExpanded(fullscreen);
-      setCanExpand(!!document.fullscreenEnabled);
+      sync();
     };
     sync();
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, [screen, dialog, requestLeave]);
-  function backAtlas() {
+    document.addEventListener("fullscreenchange", change);
+    window.addEventListener("resize", sync);
+    window.addEventListener("focus", sync);
+    displayMode.addEventListener("change", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", change);
+      window.removeEventListener("resize", sync);
+      window.removeEventListener("focus", sync);
+      displayMode.removeEventListener("change", sync);
+    };
+  }, [screen, dialog, section, requestLeave]);
+  const backAtlas = useCallback(() => {
     if (area) setArea("");
-    else if (city) setCity(null);
-    else navigate("deck");
-  }
+    else if (city) {
+      cityDepartureRef.current = captureCityMap(surface.current, city);
+      setCity(null);
+    } else {
+      setScreen("deck");
+      setDialog(null);
+    }
+  }, [area, city]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (starting || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -283,14 +321,18 @@ export default function League({
         return;
       }
       if (dialog) return;
+      if (section) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          backFromSection();
+        }
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         if (screen === "flight") requestLeave();
-        else if (screen === "atlas") {
-          if (area) setArea("");
-          else if (city) setCity(null);
-          else setScreen("deck");
-        } else if (screen === "shop") setScreen(shopFrom);
+        else if (screen === "atlas") backAtlas();
+        else if (screen === "shop") setScreen(shopFrom);
         else setDialog("menu");
         return;
       }
@@ -323,7 +365,7 @@ export default function League({
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [screen, dialog, area, city, shopFrom, requestLeave, starting]);
+  }, [screen, dialog, section, backAtlas, shopFrom, requestLeave, starting]);
   const mute = () =>
     profiles.update((p) => ({
       ...p,
@@ -420,6 +462,7 @@ export default function League({
             : { ...p, coins: p.coins + amount, lastReward: s.spec.id },
         );
         setPaid(amount);
+        if (amount > 0) audio.coinSound();
         return;
       }
       try {
@@ -435,6 +478,7 @@ export default function League({
         const receipt = await settleRound(claim);
         accept(receipt.pilot);
         setPaid(receipt.amount);
+        if (receipt.amount > 0) audio.coinSound();
       } catch {
         setPayError(true);
       }
@@ -444,7 +488,13 @@ export default function League({
   const finish = useCallback(
     (s: MatchState) => {
       void payDuel(s);
-      audio.cue("result");
+      audio.cue(
+        s.scores[0] > s.scores[1]
+          ? "win"
+          : s.scores[0] < s.scores[1]
+            ? "loss"
+            : "draw",
+      );
       setResult(s);
       setScreen("result");
       setDialog(null);
@@ -470,9 +520,9 @@ export default function League({
   function close() {
     setDialog(null);
   }
-  const muteLabel = profile.settings.muted ? "Unmute sound" : "Mute sound";
-  const scene =
-    screen === "deck"
+  const scene = section
+    ? "clubhouse"
+    : screen === "deck"
       ? "title"
       : screen === "atlas"
         ? !city
@@ -505,19 +555,33 @@ export default function League({
         onExit={close}
       />
     );
-  const balanceLabel =
-    signedIn && !wallet ? "Coin balance loading" : profile.coins + " coins";
-  const balance = (
-    <>
-      <span className="coin">◆</span>
-      {signedIn && !wallet ? "…" : profile.coins}
-      {welcome && (
-        <span className="welcome-grant" aria-hidden="true">
-          +1,000 welcome coins
-        </span>
-      )}
-    </>
-  );
+  const backLabel = section
+    ? "Back to game"
+    : screen === "atlas"
+      ? area
+        ? "Rooftops"
+        : city
+          ? "Cities"
+          : "Main menu"
+      : screen === "shop"
+        ? "Back"
+        : screen === "result"
+          ? "Main menu"
+          : null;
+  function handleBack() {
+    if (section) backFromSection();
+    else if (screen === "atlas") backAtlas();
+    else navigate(screen === "shop" ? shopFrom : "deck");
+  }
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      exitingViaFullscreenButton.current = true;
+      void document.exitFullscreen().catch(() => {
+        exitingViaFullscreenButton.current = false;
+      });
+    } else if (expanded) setDialog("browserFullscreen");
+    else void root.current?.requestFullscreen().catch(() => {});
+  }
   const surfaceName =
     screen === "flight"
       ? "Rooftop flight arena"
@@ -526,6 +590,7 @@ export default function League({
         : "Rooftop game scene";
   return (
     <main
+      aria-label={section ? sectionTitle : undefined}
       inert={starting}
       ref={root}
       style={
@@ -537,7 +602,10 @@ export default function League({
             } as CSSProperties)
           : undefined
       }
-      className={"game-stage scene-" + (screen === "flight" ? "flight" : scene)}
+      className={
+        "game-stage scene-" +
+        (section || (screen === "flight" ? "flight" : scene))
+      }
     >
       <canvas
         ref={surface}
@@ -549,6 +617,7 @@ export default function League({
         <ScenePainter
           onReady={onReady}
           surface={surface}
+          cityDepartureRef={cityDepartureRef}
           scene={scene}
           city={city}
           location={sceneLocation}
@@ -556,97 +625,59 @@ export default function League({
           sky={profile.sky}
         />
       )}
-      <header className="game-bar">
-        {screen !== "flight" && (
+      <GameBar
+        coins={signedIn && !wallet ? null : profile.coins}
+        welcome={welcome && !starting}
+        muted={profile.settings.muted}
+        expanded={expanded}
+        onEarnCoins={() => setDialog("earnCoins")}
+        onMute={mute}
+        onFullscreen={canExpand ? toggleFullscreen : undefined}
+        onMenu={section ? undefined : () => setDialog("menu")}
+        onSettings={!section && screen === "deck" ? openSettings : undefined}
+      >
+        {backLabel ? (
+          <button className="back-key" onClick={handleBack}>
+            <ArrowLeft /> {backLabel}
+          </button>
+        ) : screen === "flight" ? (
+          <button
+            className="back-key"
+            onClick={() => requestLeave()}
+            aria-label="Exit flight"
+            aria-keyshortcuts="Escape"
+            title="Exit flight (Esc)"
+          >
+            <LogOut /> Exit
+          </button>
+        ) : (
           <div className="scene-tag">
             <span className="crest">
               <Diamond fill="currentColor" size={15} />
             </span>
-            {screen === "deck"
-              ? "Main menu"
-              : screen === "atlas"
-                ? "Flight atlas"
-                : screen === "shop"
-                  ? "Kite shop"
-                  : "Match result"}
+            Main menu
             <i />
           </div>
         )}
-        <div className="top-tools">
-          {screen === "flight" && (
-            <button
-              className="icon exit-flight"
-              onClick={() => requestLeave()}
-              aria-label="Exit flight"
-              aria-keyshortcuts="Escape"
-              title="Exit flight (Esc)"
-            >
-              <LogOut aria-hidden="true" /> Exit
-            </button>
-          )}
-          {screen === "deck" ? (
-            <button
-              type="button"
-              className="wallet"
-              aria-label={balanceLabel}
-              title="How to earn more coins"
-              aria-haspopup="dialog"
-              onClick={() => setDialog("earnCoins")}
-            >
-              {balance}
-            </button>
+      </GameBar>
+      {section && (
+        <PilotSection key={section} title={sectionTitle}>
+          {section === "profile" ? (
+            <PilotLocker
+              profile={profile}
+              location={sceneLocation}
+              wallet={wallet}
+              user={user}
+              accept={accept}
+              error={error}
+              retry={refresh}
+            />
           ) : (
-            screen !== "flight" && (
-              <span className="wallet" aria-label={balanceLabel}>
-                {balance}
-              </span>
-            )
+            <Standings signedIn={signedIn} />
           )}
-          <button
-            className="icon sound"
-            onClick={mute}
-            aria-label={muteLabel}
-            title={muteLabel}
-          >
-            {profile.settings.muted ? <VolumeX /> : <Volume2 />}
-          </button>
-          {screen === "deck" && (
-            <button
-              className="icon"
-              aria-label="Player settings"
-              title="Player settings"
-              onClick={openSettings}
-            >
-              <SlidersHorizontal />
-            </button>
-          )}
-          {canExpand && (
-            <button
-              className="icon expand"
-              aria-label={expanded ? "Exit fullscreen" : "Enter fullscreen"}
-              title={expanded ? "Exit fullscreen" : "Enter fullscreen"}
-              onClick={() => {
-                if (document.fullscreenElement) {
-                  exitingViaFullscreenButton.current = true;
-                  void document.exitFullscreen().catch(() => {
-                    exitingViaFullscreenButton.current = false;
-                  });
-                } else void root.current?.requestFullscreen().catch(() => {});
-              }}
-            >
-              {expanded ? <Minimize /> : <Maximize />}
-            </button>
-          )}
-          <button
-            className="icon"
-            aria-label="Open menu"
-            onClick={() => setDialog("menu")}
-          >
-            <Menu />
-          </button>
-        </div>
-      </header>
-      <div className="scene-ui">
+        </PilotSection>
+      )}
+      <div className="scene-ui" hidden={!!section}>
         {screen === "deck" && (
           <>
             <section className="title-menu">
@@ -670,9 +701,15 @@ export default function League({
                 </button>
                 <button
                   className="menu-line"
-                  onClick={() => setDialog("leaderboard")}
+                  onClick={() => openPilotSection("leaderboard")}
                 >
                   <Trophy /> Leaderboard <ChevronRight />
+                </button>
+                <button
+                  className="menu-line"
+                  onClick={() => openPilotSection("profile")}
+                >
+                  <UserRound /> Pilot profile <ChevronRight />
                 </button>
               </nav>
             </section>
@@ -701,7 +738,12 @@ export default function League({
             city={city}
             area={area}
             mode={mode}
-            selectCity={(id) => {
+            selectCity={(id, pin) => {
+              cityDepartureRef.current = captureCityMap(
+                surface.current,
+                id,
+                pin,
+              );
               setCity(id);
               setArea("");
             }}
@@ -723,7 +765,6 @@ export default function League({
                 return;
               setMode(next);
             }}
-            back={backAtlas}
             launch={choose}
           />
         )}
@@ -736,7 +777,7 @@ export default function League({
             loadout={profile.loadout}
             sky={profile.sky}
             outfit={profile.outfit}
-            paused={!!dialog}
+            paused={!!dialog || !!section}
             onEnd={finish}
             onGuide={finishGuide}
             onLearned={learned}
@@ -752,22 +793,25 @@ export default function League({
               setShopId(i.id);
               setShopNote("");
             }}
-            back={() => navigate(shopFrom)}
             act={async () => {
-              if (requireAccount({ open: "shop" })) return;
+              if (requireAccount({ open: "shop" })) return false;
               const owned = profile.owned.includes(shopId);
               try {
                 if (owned) equipGear(shopId);
-                else accept(await buyGear(shopId));
+                else {
+                  accept(await buyGear(shopId));
+                  audio.coinSound();
+                }
               } catch {
                 setShopNote(
                   "Purchase could not be completed. Please try again.",
                 );
-                return;
+                return false;
               }
               setShopNote(
                 selectedItem.name + (owned ? " equipped." : " purchased."),
               );
+              return !owned;
             }}
           />
         )}
@@ -825,9 +869,6 @@ export default function League({
                 <ShoppingBag /> Kite Shop
               </button>
             </div>
-            <button className="back-key" onClick={() => navigate("deck")}>
-              <ArrowLeft /> Main menu
-            </button>
           </section>
         )}
       </div>
@@ -898,31 +939,17 @@ export default function League({
           </div>
         </Modal>
       )}
+      {dialog === "browserFullscreen" && (
+        <Modal title="Exit browser fullscreen" close={close}>
+          <p>
+            Use your browser’s View menu or its fullscreen shortcut to return to
+            a window.
+          </p>
+        </Modal>
+      )}
       {dialog === "earnCoins" && (
         <Modal title="How to earn more coins" close={close}>
-          <EarnCoins showTitle={false} />
-        </Modal>
-      )}
-      {dialog === "leaderboard" && (
-        <Modal title="Leaderboard" close={close}>
-          <RankDialog />
-        </Modal>
-      )}
-      {dialog === "profile" && user && (
-        <Modal title="Pilot profile" close={close}>
-          {wallet ? (
-            <PilotProfile
-              wallet={wallet}
-              accept={accept}
-              email={user.email}
-              verified={user.emailVerified}
-            />
-          ) : (
-            <p role="status">
-              {walletError || "Loading your profile…"}
-              {walletError && <button onClick={refresh}>Retry</button>}
-            </p>
-          )}
+          <EarnCoins />
         </Modal>
       )}
       {dialog === "menu" && (
@@ -951,14 +978,12 @@ export default function League({
             <button onClick={openSettings}>
               <SlidersHorizontal /> Player settings <ChevronRight />
             </button>
-            <button onClick={() => setDialog("leaderboard")}>
+            <button onClick={() => openPilotSection("leaderboard")}>
               <Trophy /> Leaderboard <ChevronRight />
             </button>
-            {signedIn && (
-              <button onClick={() => setDialog("profile")}>
-                <UserRound /> Pilot profile <ChevronRight />
-              </button>
-            )}
+            <button onClick={() => openPilotSection("profile")}>
+              <UserRound /> Pilot profile <ChevronRight />
+            </button>
             {signedIn ? (
               <button
                 onClick={async () => {
@@ -1013,7 +1038,9 @@ export default function League({
             <button
               className="outline"
               onClick={() => {
-                if (leaveTo === "atlas") {
+                const destinationSection =
+                  leaveTo === "profile" || leaveTo === "leaderboard";
+                if (leaveTo === "atlas" || destinationSection) {
                   setCity(spec.location.city);
                   setArea(spec.location.area);
                   if (spec.mode !== "guide") setMode(spec.mode);
@@ -1021,7 +1048,14 @@ export default function League({
                 guideReturn.current = null;
                 setSession(null);
                 setShopFrom("deck");
-                setScreen(leaveTo);
+                if (destinationSection) {
+                  setScreen("atlas");
+                  window.history.pushState(
+                    { pilotFromGame: true },
+                    "",
+                    "/" + leaveTo,
+                  );
+                } else setScreen(leaveTo);
                 setDialog(null);
               }}
             >

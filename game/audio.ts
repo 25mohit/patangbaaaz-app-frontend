@@ -107,17 +107,39 @@ class Sound {
         0.12,
       );
   }
-  cue(kind: "reel" | "cut" | "snap" | "result") {
+  coinSound() {
+    // Web Audio can begin suspended after a registration redirect. Scheduled
+    // notes start together when the next player gesture unlocks the context.
+    if (!this.ctx) this.unlock();
+    const ctx = this.ctx;
+    if (!ctx || !this.effects || this.settings.muted) return;
+    for (let i = 0; i < 10; i++) {
+      const start = ctx.currentTime + 0.08 + i * 0.067;
+      for (const harmonic of [1, 2.46]) {
+        const tone = ctx.createOscillator(),
+          gain = ctx.createGain();
+        tone.frequency.value = (1120 + (i % 3) * 137) * harmonic;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(0.075 / harmonic, start + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.09);
+        tone.connect(gain);
+        gain.connect(this.effects);
+        tone.start(start);
+        tone.stop(start + 0.1);
+      }
+    }
+  }
+  cue(kind: "reel" | "cut" | "snap" | "win" | "loss" | "draw") {
     const ctx = this.ctx;
     if (!ctx || !this.effects || ctx.state !== "running") return;
-    const notes =
-      kind === "result"
-        ? [392, 494, 587, 784]
-        : kind === "cut"
-          ? [700, 1160]
-          : kind === "snap"
-            ? [330, 115]
-            : [165];
+    const notes = {
+      win: [392, 494, 587, 784],
+      loss: [392, 330, 294, 196],
+      draw: [330, 330],
+      cut: [700, 1160],
+      snap: [330, 115],
+      reel: [165],
+    }[kind];
     notes.forEach((hz, i) => {
       const osc = ctx.createOscillator(),
         g = ctx.createGain(),
