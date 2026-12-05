@@ -1882,6 +1882,29 @@ dialog::backdrop {
   display: grid;
   gap: 8px;
 }
+.room-rooftop {
+  border-block: 1px solid var(--edge);
+  padding: 10px 0;
+}
+.room-rooftop h2 {
+  margin: 0 0 6px;
+  color: var(--gold);
+  font: 700 18px/1.1 var(--display);
+}
+.room-rooftop dl {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 12px;
+  margin: 0;
+}
+.room-rooftop dt {
+  color: #d1c9b9;
+  font-size: 12px;
+}
+.room-rooftop dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
 .multi-panel input {
   width: 100%;
   padding: 8px 12px;
@@ -1940,6 +1963,31 @@ dialog::backdrop {
     linear-gradient(0deg, #13242ce6, transparent 27%, #11273133),
     var(--roof) center/cover;
   overflow: hidden;
+}
+.multi-countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, #11232dd9, #11232d33 65%);
+  text-shadow: 0 3px 12px #10212c;
+}
+.multi-countdown span {
+  font: 700 16px var(--display);
+  text-transform: uppercase;
+  letter-spacing: .16em;
+}
+.multi-countdown strong {
+  font: 800 clamp(96px, 18vmin, 180px)/1 var(--display);
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .multi-countdown strong { animation: countdown-beat 220ms ease-out; }
+  @keyframes countdown-beat { from { transform: scale(1.12); } to { transform: scale(1); } }
 }
 .multi-flight {
   position: absolute;
@@ -2093,9 +2141,8 @@ dialog::backdrop {
 .earn-coins li {
   padding: 4px 0;
 }
-.coin-award {
+.wallet .coin {
   position: relative;
-  isolation: isolate;
 }
 .coin-shower {
   position: absolute;
@@ -2113,11 +2160,11 @@ dialog::backdrop {
   border: 2px solid #ffd873;
   border-radius: 50%;
   box-shadow: 0 1px 2px #59431d;
-  font-size: 10px;
-  text-align: center;
-  line-height: 14px;
-  width: 18px;
-  height: 18px;
+  display: grid;
+  place-items: center;
+  font: 12px/1 Arial, sans-serif;
+  width: 24px;
+  height: 24px;
   opacity: 0;
   z-index: 1;
   animation: coin-transfer 690ms var(--delay) ease-in-out both;
@@ -2128,7 +2175,7 @@ dialog::backdrop {
 @keyframes coin-transfer {
   0% {
     opacity: 0;
-    transform: translate(var(--dx), var(--dy)) rotateY(70deg);
+    transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotateY(70deg);
   }
   18% {
     opacity: 1;
@@ -2251,6 +2298,29 @@ dialog::backdrop {
   position: sticky;
   top: 90px;
 }
+.locker-username {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.username-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.username-row > div { min-width: 0; }
+.username-row .outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.profile-step.username-form {
+  border-top: 0;
+  padding-top: 0;
+}
+.username-form .actions { margin: 4px 0 0; }
 .pilot-name {
   font: 700 clamp(28px, 3.2vw, 48px)/1 var(--display);
   overflow-wrap: anywhere;

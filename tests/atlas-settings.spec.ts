@@ -1,5 +1,4 @@
 import { expect, test } from "./member";
-import { saveKey } from "../game/profile";
 
 test("city map drag stays bounded, moves both pins and preserves city selection", async ({
   page,
@@ -28,25 +27,20 @@ test("city map drag stays bounded, moves both pins and preserves city selection"
   await expect(page.getByRole("button", { name: "Raja Park" })).toBeVisible();
 });
 
-test("phone settings equip owned gear and persist sky and clothing from an older save", async ({
+test("phone settings equip owned gear and persist sky and clothing across sessions", async ({
   page,
+  browser,
+  baseURL,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.evaluate(
-    (key) =>
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          version: 1,
-          guide: "complete",
-          coins: 12,
-          owned: ["mor", "indigo"],
-          loadout: { kite: "suraj", reel: "cotton" },
-        }),
-      ),
-    saveKey,
-  );
+  for (const id of ["mor", "indigo"]) {
+    const result = await page.request.post("/api/auth/pilot/buy-gear", {
+      data: { id },
+      headers: { origin: new URL(page.url()).origin },
+    });
+    expect(result.ok()).toBe(true);
+  }
   await page.reload();
   const open = page.getByRole("button", { name: "Player settings" });
   await open.click();
@@ -70,6 +64,32 @@ test("phone settings equip owned gear and persist sky and clothing from an older
   await choose("Sky").click();
   await expect(choose("Golden sunset")).toHaveAttribute("aria-pressed", "true");
   await choose("Violet dusk").click();
+  // Open the same account on a fresh device with only its session cookie.
+  const second = await browser.newContext({
+    baseURL,
+    storageState: { cookies: await page.context().cookies(), origins: [] },
+  });
+  try {
+    const device = await second.newPage();
+    await expect
+      .poll(async () => {
+        const saved = await page.request.get("/api/auth/pilot/wallet");
+        return (await saved.json()).preferences?.sky;
+      })
+      .toBe("dusk");
+    await device.goto("/");
+    await device.getByRole("button", { name: "Player settings" }).click();
+    await device.getByRole("button", { name: "Sky", exact: true }).click();
+    await expect(
+      device.getByRole("button", { name: "Violet dusk", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await device.getByRole("button", { name: "Patang", exact: true }).click();
+    await expect(
+      device.getByRole("button", { name: "Peacock Blue", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    await second.close();
+  }
   await page.reload();
   await open.click();
   for (const [category, selected] of [
@@ -89,12 +109,13 @@ test("phone settings equip owned gear and persist sky and clothing from an older
   await page.keyboard.press("Escape");
   await expect(page.locator(".wallet")).toHaveAttribute(
     "aria-label",
-    "1000 coins",
+    "980 coins",
   );
   await page.getByRole("button", { name: "Play now" }).click();
   await page.getByRole("button", { name: "Ahmedabad, Gujarat" }).click();
   await page.getByRole("button", { name: "Maninagar" }).click();
   await page.getByRole("button", { name: "Launch flight" }).click();
+  await page.getByRole("button", { name: "Skip guide" }).click();
   await page.getByRole("button", { name: "Open menu" }).click();
   await open.click();
   await choose("Sky").click();

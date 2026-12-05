@@ -114,7 +114,7 @@ export const modes = {
   },
   preview: {
     name: "Multiplayer",
-    tag: "2–5 PILOTS · LOCAL PREVIEW",
+    tag: "2–5 PILOTS · ONLINE",
     desc: "Create a room or join with a code.",
   },
 } as const;

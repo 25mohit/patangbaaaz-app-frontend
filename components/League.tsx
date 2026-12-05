@@ -2,12 +2,10 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useMemo,
   useState,
   useSyncExternalStore,
-  type ReactNode,
   type CSSProperties,
 } from "react";
 import {
@@ -25,7 +23,6 @@ import {
   RotateCcw,
   ShoppingBag,
   SlidersHorizontal,
-  X,
 } from "lucide-react";
 import {
   areaId,
@@ -42,8 +39,10 @@ import { usePathname } from "next/navigation";
 import { PilotSection } from "./PilotSection";
 import { PilotLocker } from "./PilotLocker";
 import { Standings } from "./Standings";
+import { Modal } from "./Modal";
 import { GameBar } from "./GameBar";
 import { useGameAudio } from "./useGameAudio";
+import { useGameLeaveWarning } from "./useGameLeaveWarning";
 import { authClient } from "../lib/auth-client";
 import { entryQuery, guestRooftop, type Entry } from "../game/access";
 import { FlightGuide } from "../game/guide";
@@ -63,56 +62,15 @@ import { PlayerSettings } from "./PlayerSettings";
 import { Hangar } from "./Hangar";
 import Flight from "./Flight";
 import { CoinAward, EarnCoins, useWallet } from "./PilotAccount";
-import { beginRound, buyGear, settleRound } from "../lib/pilot-actions";
-import { duelPrizes, type Level, type MatchClaim } from "../game/rewards";
-import { MultiplayerPreview } from "./MultiplayerPreview";
+import { beginDuel, buyGear, settleDuel } from "../lib/pilot-actions";
+import { duelPrizes, type Level } from "../game/rewards";
+import { Multiplayer } from "./Multiplayer";
 
-function Modal({
-  title,
-  close,
-  children,
-  fullScreen,
-}: {
-  title: string;
-  close: () => void;
-  children: ReactNode;
-  fullScreen?: boolean;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const d = ref.current!;
-    d.showModal();
-    return () => d.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className={fullScreen ? "settings-screen" : undefined}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      aria-labelledby="dialog-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-    >
-      <div className="modal-inner">
-        <header className="dialog-head">
-          <h2 id="dialog-title">{title}</h2>
-          <button className="icon" onClick={close} aria-label="Close dialog">
-            <X size={20} />
-          </button>
-        </header>
-        {children}
-      </div>
-    </dialog>
-  );
-}
 type Dialog =
   | "help"
   | "settings"
   | "room"
+  | "duelStart"
   | "guide"
   | "menu"
   | "leave"
@@ -160,7 +118,15 @@ export default function League({
   const [level, setLevel] = useState<Level>("easy");
   const [paid, setPaid] = useState<number | null>(null);
   const [payError, setPayError] = useState(false);
-  const ticket = useRef<Promise<void> | null>(null);
+  const duelInputs = useRef("");
+  const pendingDuel = useRef<string | null>(null);
+  const [startError, setStartError] = useState(false);
+  useEffect(
+    () => () => {
+      pendingDuel.current = null;
+    },
+    [],
+  );
   const [requested, setRequested] = useState<Entry | null>(null);
   const [accountError, setAccountError] = useState("");
   function requireAccount(destination: Entry) {
@@ -184,7 +150,7 @@ export default function League({
         ? {
             ...saved,
             coins: wallet?.coins ?? 0,
-            owned: [...new Set([...saved.owned, ...(wallet?.gear ?? [])])],
+            owned: [...new Set([...starter.owned, ...(wallet?.gear ?? [])])],
           }
         : saved,
     [saved, signedIn, wallet],
@@ -235,6 +201,7 @@ export default function League({
     audio.configure(profile.settings);
   }, [profile.settings]);
   useGameAudio();
+  useGameLeaveWarning(screen === "flight");
   function openPilotSection(page: PilotDestination) {
     if (screen === "flight") requestLeave(page);
     else {
@@ -393,23 +360,39 @@ export default function League({
     setScreen("atlas");
     setDialog(null);
   }
-  function launch(m: FlightMode, loc = location) {
+  async function launch(m: FlightMode, loc = location, retryId?: string) {
     const id =
+      retryId ??
       crypto.randomUUID?.() ??
       Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) =>
         part.toString(16).padStart(8, "0"),
       ).join("");
     const spec = { id, mode: m, location: loc, level };
     if (m === "duel" && signedIn) {
-      ticket.current = beginRound(id, "duel", level);
-      void ticket.current.catch(() => {});
+      duelInputs.current = "";
+      pendingDuel.current = id;
+      setStartError(false);
+      setDialog("duelStart");
+      try {
+        await beginDuel(id, level, loc);
+      } catch {
+        if (pendingDuel.current === id) setStartError(true);
+        return;
+      }
+      if (pendingDuel.current !== id) return;
+      pendingDuel.current = null;
     }
     setPayError(false);
     setPaid(null);
-    setSession({
-      spec,
-      transport: m === "guide" ? new FlightGuide(spec) : localMatch(spec),
-    });
+    const transport = m === "guide" ? new FlightGuide(spec) : localMatch(spec);
+    if (m === "duel" && signedIn) {
+      const step = transport.step.bind(transport);
+      transport.step = (input, dt) => {
+        duelInputs.current += String((input.steer + 1) * 3 + input.line + 1);
+        return step(input, dt);
+      };
+    }
+    setSession({ spec, transport });
     setDialog(null);
     setScreen("flight");
   }
@@ -466,16 +449,7 @@ export default function League({
         return;
       }
       try {
-        await ticket.current?.catch(() =>
-          beginRound(s.spec.id, "duel", s.spec.level),
-        );
-        const claim: MatchClaim = {
-          kind: "duel",
-          id: s.spec.id,
-          level: s.spec.level ?? "easy",
-          scores: s.scores,
-        };
-        const receipt = await settleRound(claim);
+        const receipt = await settleDuel(s.spec.id, duelInputs.current);
         accept(receipt.pilot);
         setPaid(receipt.amount);
         if (receipt.amount > 0) audio.coinSound();
@@ -518,6 +492,7 @@ export default function League({
     );
   };
   function close() {
+    pendingDuel.current = null;
     setDialog(null);
   }
   const scene = section
@@ -548,8 +523,9 @@ export default function League({
   );
   if (dialog === "room")
     return (
-      <MultiplayerPreview
-        outfit={profile.outfit}
+      <Multiplayer
+        coins={wallet?.coins ?? null}
+        welcome={welcome && !starting}
         location={location}
         onPaid={accept}
         onExit={close}
@@ -794,7 +770,7 @@ export default function League({
               setShopNote("");
             }}
             act={async () => {
-              if (requireAccount({ open: "shop" })) return false;
+              if (requireAccount({ open: "shop" })) return;
               const owned = profile.owned.includes(shopId);
               try {
                 if (owned) equipGear(shopId);
@@ -806,21 +782,17 @@ export default function League({
                 setShopNote(
                   "Purchase could not be completed. Please try again.",
                 );
-                return false;
+                return;
               }
               setShopNote(
                 selectedItem.name + (owned ? " equipped." : " purchased."),
               );
-              return !owned;
             }}
           />
         )}
         {screen === "result" && result && (
           <section className="result-console">
-            <div className="overline">
-              {result.spec.mode === "preview" ? "Local preview" : "Bot duel"} ·
-              Full time
-            </div>
+            <div className="overline">Bot duel · Full time</div>
             <h1>
               {result.scores[0] === result.scores[1]
                 ? "It’s a draw"
@@ -838,9 +810,7 @@ export default function League({
               </div>
               <i>VS</i>
               <div>
-                {result.spec.mode === "preview"
-                  ? "Simulated guest"
-                  : "Rooftop bot"}
+                Rooftop bot
                 <strong>{result.scores[1]}</strong>
               </div>
             </div>
@@ -861,6 +831,7 @@ export default function League({
             <div className="actions">
               <button
                 className="gold-button"
+                disabled={signedIn && paid === null}
                 onClick={() => launch(result.spec.mode)}
               >
                 <RotateCcw /> Rematch
@@ -872,6 +843,27 @@ export default function League({
           </section>
         )}
       </div>
+      {dialog === "duelStart" && (
+        <Modal title="Starting duel" close={close}>
+          {startError ? (
+            <>
+              <p role="alert">
+                The duel could not start. Check your connection and try again.
+              </p>
+              <button
+                className="outline"
+                onClick={() =>
+                  launch("duel", location, pendingDuel.current ?? undefined)
+                }
+              >
+                Retry
+              </button>
+            </>
+          ) : (
+            <p role="status">Connecting to the rooftop…</p>
+          )}
+        </Modal>
+      )}
       {dialog === "guide" && (
         <Modal title="Your first flight" close={close}>
           <p>
@@ -926,8 +918,8 @@ export default function League({
       {dialog === "account" && (
         <Modal title="Log in to unlock" close={close}>
           <p>
-            Fly on every rooftop, enter multiplayer preview, and customize your
-            pilot and equipment with an account.
+            Fly on every rooftop, enter multiplayer, and customize your pilot
+            and equipment with an account.
           </p>
           <div className="actions gate-actions">
             <Link className="primary" href={"/login" + entryQuery(requested)}>

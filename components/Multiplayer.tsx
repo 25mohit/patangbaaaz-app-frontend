@@ -14,41 +14,68 @@ import {
   LogOut,
   Users,
 } from "lucide-react";
-import { areaName, cities, type Location, type Outfit } from "../game/catalog";
+import { areaName, cities, type Location } from "../game/catalog";
 import {
   anchor,
   capacity,
   cutSeconds,
-  multiplayerClaim,
   pilotColors,
   roundSeconds,
   type SkyMatch,
 } from "../game/freeForAll";
-import { matchCoins } from "../game/rewards";
-import { beginRound, settleRound } from "../lib/pilot-actions";
-import { CoinAward, type Wallet } from "./PilotAccount";
-import { audio } from "../game/audio";
-import { PreviewRoom } from "../game/previewRoom";
+import { myPilot } from "../lib/pilot-actions";
+import { WalletButton } from "./CoinFeedback";
+import { Modal } from "./Modal";
+import { CoinAward, EarnCoins, type Wallet } from "./PilotAccount";
+import { audio, type LobbySound } from "../game/audio";
+import { OnlineRoom } from "../game/onlineRoom";
+import { useGameLeaveWarning } from "./useGameLeaveWarning";
+import { fly, windAt, type Flyer } from "../game/rules";
 import { FlightControls, type Control } from "../game/input";
 import { kite, pilot } from "../game/art";
 import { scaleCanvas } from "./Canvas";
 
-function Sky({ match, id }: { match: SkyMatch; id: string }) {
+function Sky({ client }: { client: OnlineRoom }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const latest = useRef(match);
-  useEffect(() => {
-    latest.current = match;
-  }, [match]);
   useEffect(() => {
     const el = ref.current!;
     let view = scaleCanvas(el);
-    let last: SkyMatch | null = null;
     let frame = 0;
-    function draw() {
+    let last: SkyMatch | null = null;
+    let received = 0,
+      elapsed = 0,
+      lastFrame = 0;
+    const poses = new Map<string, { kite: Flyer; dx: number; dy: number }>();
+    function draw(now: number) {
       frame = requestAnimationFrame(draw);
-      const match = latest.current;
-      if (last === match) return;
-      last = match;
+      const room = client.snapshot().room;
+      const match = room?.match;
+      if (!match || !room) return;
+      if (match !== last) {
+        const continuous =
+          last?.id === match.id &&
+          now - lastFrame < 500 &&
+          now - received < 600;
+        for (const p of match.pilots) {
+          const old = continuous ? poses.get(p.id) : undefined;
+          poses.set(p.id, {
+            kite: p.kite,
+            dx: old ? old.kite.x + old.dx - p.kite.x : 0,
+            dy: old ? old.kite.y + old.dy - p.kite.y : 0,
+          });
+        }
+        last = match;
+        received = now;
+        elapsed = 0;
+      }
+      // Predict only motion briefly between snapshots. The server decides all cuts and results.
+      const ahead = Math.min((now - received) / 1000, 0.4);
+      const dt = Math.min(ahead - elapsed, 0.05);
+      const time = match.time + ahead;
+      const wind = windAt(room.location, time);
+      const decay = Math.exp(-Math.min((now - lastFrame) / 1000, 0.1) * 16);
+      elapsed = ahead;
+      lastFrame = now;
       const { w, h, c } = view;
       c.clearRect(0, 0, w, h);
       for (const p of match.pilots) {
@@ -63,13 +90,27 @@ function Sky({ match, id }: { match: SkyMatch; id: string }) {
           ay,
           Math.min(1, w / 850),
           p.bot,
-          match.time,
+          time,
           p.outfit ?? "kurta",
         );
         if (p.eliminated) continue;
-        const x = p.kite.x * w,
-          y = p.kite.y * h,
-          mine = p.id === id;
+        const mine = p.id === client.id;
+        const pose = poses.get(p.id)!;
+        const input = mine ? client.currentInput() : room.inputs?.[p.id];
+        if (dt > 0)
+          pose.kite = fly(
+            pose.kite,
+            input?.steer ?? 0,
+            input?.line ?? 0,
+            wind,
+            dt,
+            time,
+            p.slot,
+          );
+        pose.dx *= decay;
+        pose.dy *= decay;
+        const x = (pose.kite.x + pose.dx) * w,
+          y = (pose.kite.y + pose.dy) * h;
         c.beginPath();
         c.moveTo(ax, ay);
         c.lineTo(x, y);
@@ -84,9 +125,9 @@ function Sky({ match, id }: { match: SkyMatch; id: string }) {
           x,
           y,
           Math.max(15, Math.min(31, w * 0.041)),
-          p.kite.vx * 0.7,
+          pose.kite.vx * 0.7,
           [color, "#fff1cc", color],
-          match.time,
+          time,
         );
         c.font = "600 14px Barlow, sans-serif";
         c.textAlign = "center";
@@ -100,17 +141,16 @@ function Sky({ match, id }: { match: SkyMatch; id: string }) {
         c.fillText(label, cx, top + 14);
       }
     }
-    draw();
+    frame = requestAnimationFrame(draw);
     const observer = new ResizeObserver(() => {
       view = scaleCanvas(el);
-      last = null;
     });
     observer.observe(el);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [id]);
+  }, [client]);
   return (
     <canvas
       ref={ref}
@@ -131,26 +171,16 @@ function PilotControls({
   client,
   blocked,
 }: {
-  client: PreviewRoom;
+  client: OnlineRoom;
   blocked: boolean;
 }) {
-  const [controls] = useState(() => new FlightControls());
+  const [controls] = useState(
+    () => new FlightControls((value) => client.input(value)),
+  );
   useEffect(() => {
     if (blocked) return;
-    const stop = controls.listen();
-    const timer = setInterval(() => client.input(controls.read()), 50);
-    const neutral = () => {
-      controls.clear();
-      client.input(controls.read());
-    };
-    window.addEventListener("blur", neutral);
-    return () => {
-      clearInterval(timer);
-      stop();
-      neutral();
-      window.removeEventListener("blur", neutral);
-    };
-  }, [client, controls, blocked]);
+    return controls.listen();
+  }, [controls, blocked]);
   function press(e: React.PointerEvent<HTMLButtonElement>, action: Control) {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -177,42 +207,113 @@ function PilotControls({
   );
 }
 
-export function MultiplayerPreview({
+function MatchCountdown({ deadline }: { deadline: number }) {
+  const remaining = () =>
+    Math.min(10, Math.max(0, Math.ceil((deadline - performance.now()) / 1000)));
+  const [seconds, setSeconds] = useState(remaining);
+  const lastSound = useRef<number | null>(null);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function update() {
+      clearTimeout(timer);
+      const ms = deadline - performance.now();
+      const next = Math.min(10, Math.max(0, Math.ceil(ms / 1000)));
+      setSeconds(next);
+      if (next > 0 && lastSound.current !== next) {
+        audio.cue("tick");
+        lastSound.current = next;
+      }
+      if (next > 0) timer = setTimeout(update, ms - (next - 1) * 1000 + 1);
+    }
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [deadline]);
+  return (
+    <div className="multi-countdown" role="timer" aria-label="Match countdown">
+      <span>Match starts in</span>
+      <strong key={seconds}>{seconds || "Go!"}</strong>
+    </div>
+  );
+}
+
+export function Multiplayer({
+  coins,
+  welcome,
   location,
-  outfit,
   onExit,
   onPaid,
 }: {
+  coins: number | null;
+  welcome: boolean;
   onPaid: (pilot: Wallet) => void;
   location: Location;
-  outfit: Outfit;
   onExit: () => void;
 }) {
-  const [client] = useState(() => new PreviewRoom());
+  const [client] = useState(() => new OnlineRoom());
   const { room, waiting, error } = useSyncExternalStore(
     client.subscribe,
     client.snapshot,
     client.snapshot,
   );
-  const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const [earnOpen, setEarnOpen] = useState(false);
   const match = room?.match;
   const done = !!match?.finished;
+  useGameLeaveWarning(!!room);
+  const membership = useRef<{
+    id: string;
+    joins: number;
+    seatCount: number;
+    readyRevision: number;
+    startsAt: number | null;
+  } | null>(null);
+  const joins = room?.joins ?? 0,
+    startsAt = room?.startsAt ?? null;
+  const myId = room ? client.id : "";
+  const matchId = match?.id;
+  const readyChanges = room?.readyChanges;
+  const seatCount = room?.seats.length ?? 0;
+  useEffect(() => {
+    const previous = membership.current;
+    if (previous && myId && previous.id === myId) {
+      const arrivals = joins - previous.joins;
+      // A replacement can join before the next poll and leave the seat count unchanged.
+      const departures = previous.seatCount + arrivals - seatCount;
+      const sounds: LobbySound[] = [];
+      for (let i = 0; i < Math.min(departures, capacity - 1); i++)
+        sounds.push("leave");
+      for (let i = 0; i < Math.min(arrivals, capacity - 1); i++)
+        sounds.push("join");
+      for (const change of readyChanges ?? []) {
+        if (change.revision > previous.readyRevision)
+          sounds.push(change.ready ? "ready" : "unready");
+      }
+      if (sounds.length) void audio.lobbySounds(sounds);
+      if (previous.startsAt && matchId && !startsAt) audio.cue("launch");
+    }
+    membership.current = myId
+      ? {
+          id: myId,
+          joins,
+          seatCount,
+          startsAt,
+          readyRevision: readyChanges?.at(-1)?.revision ?? 0,
+        }
+      : null;
+  }, [myId, joins, seatCount, startsAt, matchId, readyChanges]);
   const ownSeat = match?.pilots.find((p) => p.id === client.id);
-  const roundId = match && ownSeat ? match.id + "-" + ownSeat.slot : undefined;
   const [receipt, setReceipt] = useState<{ id: string; amount: number } | null>(
       null,
     ),
     [failure, setFailure] = useState(false),
     [retry, setRetry] = useState(0);
-  const permit = useRef<Promise<void> | null>(null);
-  useEffect(() => {
-    if (!roundId) return;
-    permit.current = beginRound(roundId, "multi");
-    void permit.current.catch(() => {});
-  }, [roundId]);
-  const finalMatch = done ? match : null;
+  const finalMatch = done && room?.paid ? match : null;
+  const award = room?.awards?.[client.id];
   const sounded = useRef("");
   useEffect(() => {
     if (!finalMatch || sounded.current === finalMatch.id) return;
@@ -226,17 +327,18 @@ export function MultiplayerPreview({
     );
   }, [finalMatch, client.id]);
   useEffect(() => {
-    if (!finalMatch || finalMatch.id === receipt?.id) return;
+    if (!finalMatch || award === undefined || finalMatch.id === receipt?.id)
+      return;
+    const amount = award,
+      id = finalMatch.id;
     let live = true;
     async function settle() {
       try {
-        const claim = multiplayerClaim(finalMatch!, client.id);
-        await permit.current?.catch(() => beginRound(claim.id, "multi"));
-        const result = await settleRound(claim);
+        const pilot = await myPilot();
         if (live) {
-          onPaid(result.pilot);
-          if (result.amount > 0) audio.coinSound();
-          setReceipt({ id: finalMatch!.id, amount: result.amount });
+          onPaid(pilot);
+          if (amount > 0) audio.coinSound();
+          setReceipt({ id, amount });
           setFailure(false);
         }
       } catch {
@@ -247,7 +349,7 @@ export function MultiplayerPreview({
     return () => {
       live = false;
     };
-  }, [finalMatch, client, onPaid, retry, receipt?.id]);
+  }, [finalMatch, award, onPaid, retry, receipt?.id]);
   const host = room?.host === client.id;
   const me = room?.seats.find((p) => p.id === client.id);
   const current = ownSeat;
@@ -275,22 +377,19 @@ export function MultiplayerPreview({
     if (confirm) dialog.current?.showModal();
   }, [confirm]);
   useEffect(() => {
-    window.addEventListener("pagehide", client.pageHide);
-    return () => {
-      window.removeEventListener("pagehide", client.pageHide);
-      client.leave();
-    };
+    client.resume();
+    return client.disconnect;
   }, [client]);
   useEffect(() => {
     function esc(e: KeyboardEvent) {
-      if (e.key !== "Escape" || e.repeat || confirm) return;
+      if (e.key !== "Escape" || e.repeat || confirm || earnOpen) return;
       e.preventDefault();
       if (room || waiting) setConfirm(true);
       else onExit();
     }
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [confirm, room, waiting, onExit]);
+  }, [confirm, earnOpen, room, waiting, onExit]);
   const venue = room?.location ?? location;
   const feedback = match?.events[0];
   function eventText(event: NonNullable<typeof feedback>) {
@@ -299,11 +398,12 @@ export function MultiplayerPreview({
       ? who(event.cutter) + " cut " + who(event.target) + " · +1"
       : who(event.target) + " snapped their line · No point";
   }
-  const pilotName = name.trim() || "Guest pilot";
+  const [leaveError, setLeaveError] = useState("");
   const inFlight = !!match && !done;
+  const lobby = room && !match && !startsAt ? room : null;
   return (
     <main
-      className={"multi-screen" + (inFlight ? " multi-flying" : "")}
+      className={"multi-screen" + (inFlight || startsAt ? " multi-flying" : "")}
       style={
         { "--roof": 'url("/' + venue.city + '-sunset.webp")' } as CSSProperties
       }
@@ -316,39 +416,45 @@ export function MultiplayerPreview({
           {inFlight ? <LogOut /> : <ArrowLeft />}
           {inFlight ? "Exit flight" : "Choose your flight"}
         </button>
-        <span>
-          {cities[venue.city].name} · {areaName(venue)}
-        </span>
+        {!lobby && (
+          <span>
+            {cities[venue.city].name} · {areaName(venue)}
+          </span>
+        )}
+        <WalletButton
+          coins={coins}
+          welcome={welcome}
+          onEarnCoins={() => setEarnOpen(true)}
+        />
       </header>
+      {earnOpen && (
+        <Modal title="How to earn more coins" close={() => setEarnOpen(false)}>
+          <EarnCoins />
+        </Modal>
+      )}
+      {error && (
+        <p className="multi-error" role="alert">
+          {error}
+        </p>
+      )}
       {!room && (
-        <section className="multi-panel" aria-label="Multiplayer preview">
-          <h1>Multiplayer preview</h1>
+        <section className="multi-panel" aria-label="Multiplayer">
+          <h1>Multiplayer</h1>
           <p>
-            Fly with 2–5 pilots. Join from another tab in this browser, or fill
-            empty seats with simulated pilots.
+            Create a room for two to five pilots, or enter a room code to join
+            from your device.
           </p>
-          <label>
-            Pilot name
-            <input
-              maxLength={16}
-              value={name}
-              placeholder="Your name"
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
           <button
             disabled={waiting}
             className="gold-button"
-            onClick={() =>
-              client.create(name.trim() || "Host pilot", location, outfit)
-            }
+            onClick={() => client.create(location)}
           >
             Create room <ArrowRight />
           </button>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              client.join(code, pilotName, outfit);
+              client.join(code);
             }}
           >
             <label>
@@ -365,47 +471,52 @@ export function MultiplayerPreview({
               {waiting ? "Finding room…" : "Join room"}
             </button>
           </form>
-          {error && <p role="alert">{error}</p>}
         </section>
       )}
-      {room && !match && (
+      {startsAt !== null && (
+        <MatchCountdown key={startsAt} deadline={client.countdownDeadline} />
+      )}
+      {lobby && (
         <section className="multi-panel">
           <div className="overline">
-            <Users /> {room.seats.length} / {capacity} pilots
+            <Users /> {lobby.seats.length} / {capacity} pilots
           </div>
           <h1>Room lobby</h1>
           <p>
-            Room code <strong className="room-token">{room.code}</strong>
+            Room code <strong className="room-token">{lobby.code}</strong>
           </p>
+          <section
+            className="room-rooftop"
+            aria-labelledby="room-rooftop-title"
+          >
+            <h2 id="room-rooftop-title">Host’s rooftop</h2>
+            <dl>
+              <div>
+                <dt>City</dt>
+                <dd>
+                  {cities[lobby.location.city].name},{" "}
+                  {cities[lobby.location.city].region}
+                </dd>
+              </div>
+              <div>
+                <dt>Area</dt>
+                <dd>{areaName(lobby.location)}</dd>
+              </div>
+            </dl>
+          </section>
           <ol className="multi-list" aria-label="Room pilots">
-            {room.seats.map((p, i) => (
+            {lobby.seats.map((p, i) => (
               <li key={p.id}>
                 <i style={{ background: pilotColors[i] }} />
                 <span>
                   {p.name}
                   {p.id === client.id ? " (you)" : ""}
-                  <small>
-                    {p.bot
-                      ? "Simulated pilot"
-                      : p.id === room.host
-                        ? "Host"
-                        : "Pilot"}
-                  </small>
+                  <small>{p.id === lobby.host ? "Host" : "Pilot"}</small>
                 </span>
                 <b>{p.ready ? "Ready" : "Not ready"}</b>
               </li>
             ))}
           </ol>
-          {host && room.seats.length < capacity && (
-            <button className="outline" onClick={() => client.fill()}>
-              Fill empty seats with simulated pilots
-            </button>
-          )}
-          {host && room.seats.some((p) => p.bot) && (
-            <button className="outline" onClick={() => client.removeBots()}>
-              Remove simulated pilots
-            </button>
-          )}
           <div className="actions">
             <button className="outline" onClick={() => client.ready()}>
               {me?.ready ? "Undo ready" : "Mark ready"}
@@ -414,11 +525,11 @@ export function MultiplayerPreview({
               <button
                 className="gold-button"
                 disabled={
-                  room.seats.length < 2 || !room.seats.every((p) => p.ready)
+                  lobby.seats.length < 2 || !lobby.seats.every((p) => p.ready)
                 }
                 onClick={() => client.start()}
               >
-                Start preview <ArrowRight />
+                Start match <ArrowRight />
               </button>
             )}
           </div>
@@ -430,8 +541,8 @@ export function MultiplayerPreview({
         </section>
       )}
       {inFlight && match && current && (
-        <section className="multi-flight" aria-label="Multiplayer preview">
-          <Sky match={match} id={client.id} />
+        <section className="multi-flight" aria-label="Multiplayer">
+          <Sky client={client} />
           <div className="multi-board">
             <strong>{Math.ceil(roundSeconds - match.time)}s</strong>
             <ol aria-label="Live scores">
@@ -465,7 +576,7 @@ export function MultiplayerPreview({
             </p>
             <PilotControls
               client={client}
-              blocked={confirm || !!current.eliminated}
+              blocked={confirm || earnOpen || !!current.eliminated}
             />
           </div>
         </section>
@@ -496,12 +607,10 @@ export function MultiplayerPreview({
                   {p.withdrawn ? "Left" : i + 1} · {p.name}
                   {p.id === client.id ? " (you)" : ""}
                   <small>
-                    {p.bot ? "Simulated · " : ""}
                     {p.finalist ? "Finalist · " : ""}
-                    {p.withdrawn
-                      ? 0
-                      : matchCoins(multiplayerClaim(match, p.id))}{" "}
-                    coins
+                    {room?.awards?.[p.id] === undefined
+                      ? "Settling…"
+                      : room.awards[p.id] + " coins"}
                   </small>
                 </span>
                 <b>{p.score}</b>
@@ -542,11 +651,12 @@ export function MultiplayerPreview({
             </h2>
             <p>
               {host
-                ? "Leaving closes this room for every pilot."
+                ? "Another pilot takes over as host if anyone remains."
                 : room
                   ? "The other pilots can continue without you."
                   : "Cancel joining this room."}
             </p>
+            {leaveError && <p role="alert">{leaveError}</p>}
             <div className="actions">
               <button
                 className="primary"
@@ -555,7 +665,17 @@ export function MultiplayerPreview({
               >
                 Stay
               </button>
-              <button className="outline" onClick={onExit}>
+              <button
+                className="outline"
+                onClick={async () => {
+                  try {
+                    await client.leave();
+                    onExit();
+                  } catch {
+                    setLeaveError("Could not leave the room. Try again.");
+                  }
+                }}
+              >
                 {inFlight ? "Leave flight" : "Leave room"}
               </button>
             </div>

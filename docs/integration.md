@@ -1,6 +1,6 @@
 # Frontend integration contracts
 
-Flight simulation and player progress run in the browser. Next.js forwards same-origin auth requests to the backend, which stores accounts and sessions in MongoDB. The React screens consume local adapters and a shared catalog. Multiplayer preview connects same-origin tabs within one browser profile. The host tab simulates the match and broadcasts the roster, kite positions, events and standings.
+Next.js forwards same-origin account and room requests to the backend. MongoDB stores accounts, sessions, preferences, wallets, rooms and round receipts. During multiplayer, the browser draws both kites and strings on animation frames, predicting their motion for up to 400 ms between authoritative snapshots. Solo flights run locally.
 
 ## Locations
 
@@ -80,7 +80,7 @@ interface ShopAdapter {
 
 `profiles` caches a stable snapshot for React subscriptions. Changes write local storage and notify subscribers. Storage events refresh other open tabs. `shop` validates ownership, balance and equipment kind through the catalog. Member purchases and match receipts use conditional MongoDB writes in the backend account runtime. Repeating an owned purchase or a settled match leaves the balance intact.
 
-Guest preferences use `patang-league.profile.v1`; signed-in preferences use a key suffixed with the account ID. A fresh save has this shape.
+Guest preferences use `patang-league.profile.v1`; signed-in preferences use a local cache suffixed with the account ID and sync individual field changes with the authenticated preferences endpoint. A fresh save has this shape.
 
 ```json
 {
@@ -96,7 +96,7 @@ Guest preferences use `patang-league.profile.v1`; signed-in preferences use a ke
 }
 ```
 
-Sky choices are `sunset`, `blue` and `dusk`. Outfit choices are `kurta` and `kediyu`. Older saves default to sunset and kurta.
+Sky choices are `sunset`, `blue` and `dusk`. Outfit choices are `kurta`, `kediyu` and `banyan`. Older saves default to sunset and kurta.
 
 Guide states are `new`, `dismissed` and `complete`. Settings volumes range from 0 to 1. `lastReward` stores the most recently credited duel ID, guarding repeated delivery of its finish callback. Corrupt JSON or an unsupported version loads defaults. The reader restores starter items, checks loadout ownership, and normalizes volume and balance. Storage write failure leaves the active session playable in memory.
 
@@ -112,9 +112,9 @@ interface MatchTransport {
 
 `localMatch(spec)` returns the current synchronous transport. A `MatchState` contains the spec, elapsed and round time, wind, player and rival positions, horizontal velocities, line lengths, tension, strain and cut progress. It also carries the optional intersection, score tuple, successful player cut count, round number, cut/snap event, lost side, drift countdown and finished flag. The canvas, effects and HTML HUD read this same state.
 
-The preview room in `game/previewRoom.ts` uses one BroadcastChannel per generated code. The host admits up to five pilots, tracks readiness, accepts steering and line inputs, and broadcasts authoritative snapshots. Empty seats can be filled with simulated pilots. A match requires at least two pilots and readiness from every seat. Leaving as host closes the room.
+`game/onlineRoom.ts` sends room commands and inputs to `/api/auth/pilot/room`. The API admits one seat per account, tracks readiness, advances the simulation at 30 steps per second, and returns snapshots with the latest pilot controls. Control changes, cuts, match completion and periodic checkpoints are written to MongoDB. Intermediate polls with unchanged controls can read a recent checkpoint without rewriting the room. Two to five ready players can start a match. Each new arrival triggers a lobby chime for existing pilots. The host schedules a shared ten-second countdown, with a tick per number and a launch tone. The API starts the 90-second simulation at the scheduled time. If fewer than two pilots remain before launch, the room returns to the lobby. Active seats can reconnect. Host departure transfers lobby control to the next pilot. Disconnected pilots expire after 45 seconds.
 
-`game/freeForAll.ts` tracks each kite and each directed string crossing. After 1.35 seconds of eligible crossing tension, the earliest completed cut earns its cutter one point. Exact simultaneous completions use roster order. A self-snap earns zero points. A cut or self-snap eliminates that kite. The last remaining pilot wins; at the 90-second limit scores decide among surviving pilots and ties share the lead. Each actual cut pays its cutter five times the starting roster size times the cut ordinal. Both finalists earn ten times the starting size and a winning finalist earns another fifteen times. Coins settle once per participating human seat and round in the backend account store. The MongoDB match ledger is independent.
+`game/freeForAll.ts` tracks each kite and each directed string crossing. After 1.35 seconds of eligible crossing tension, the earliest completed cut earns its cutter one point. Exact simultaneous completions use roster order. A self-snap earns zero points. A cut or self-snap eliminates that kite. The last remaining pilot wins; at the 90-second limit scores decide among surviving pilots and ties share the lead. Each actual cut pays its cutter five times the starting roster size times the cut ordinal. Both finalists earn ten times the starting size and a winning finalist earns another fifteen times. Coins settle once per participating human seat and round in the backend account store. The results screen displays the amount credited to each pilot from the room’s settled receipts. Wallet balances and public rankings include those same receipts.
 
 ## Scene artwork
 

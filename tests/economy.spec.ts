@@ -1,4 +1,4 @@
-import { test, expect } from "./member";
+import { test, expect, newPilotPage } from "./member";
 import { defaultLocation } from "../game/catalog";
 import { startRound, stepRound, multiplayerClaim } from "../game/freeForAll";
 import { matchCoins } from "../game/rewards";
@@ -77,6 +77,21 @@ test("account rewards persist once and contact details stay off the public leade
   await profile.getByLabel(/Mobile number/).fill("+919876543210");
   await profile.getByRole("button", { name: "Save mobile number" }).click();
   await expect(profile.getByRole("status")).toContainText("+50 coins earned");
+  const coins = profile.locator(".wallet .coin-shower.incoming i");
+  await expect(coins).toHaveCount(12);
+  await expect(coins.first()).toHaveCSS("width", "24px");
+  const center = await profile.locator(".wallet .coin").evaluate((icon) => {
+    const origin = icon.querySelector(".coin-shower")!.getBoundingClientRect();
+    const target = icon.getBoundingClientRect();
+    return Math.hypot(
+      origin.x + origin.width / 2 - target.x - target.width / 2,
+      origin.y + origin.height / 2 - target.y - target.height / 2,
+    );
+  });
+  expect(center).toBeLessThan(1);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(coins.first()).toBeHidden();
+  await expect(profile.locator(".pilot-profile .coin-shower")).toHaveCount(0);
   await profile
     .getByLabel("Social post link", { exact: false })
     .fill("https://example.test/post");
@@ -135,14 +150,13 @@ test("CHADDI BANIYAN can be selected and a duel offers all three difficulty leve
 
 test("two finalists settle once at match end and the public ranking includes both seat rewards", async ({
   page,
-  context,
   browser,
   baseURL,
 }) => {
-  const guest = await context.newPage();
+  const guest = await newPilotPage(browser, baseURL!, "Opponent");
   for (const tab of [page, guest]) {
     await tab.goto("/?open=atlas&city=jaipur&area=raja-park&mode=preview");
-    await tab.getByRole("button", { name: "Open local preview" }).click();
+    await tab.getByRole("button", { name: "Open multiplayer" }).click();
   }
   await page.getByRole("button", { name: "Create room" }).click();
   await guest
@@ -151,8 +165,10 @@ test("two finalists settle once at match end and the public ranking includes bot
   await guest.getByRole("button", { name: "Join room" }).click();
   for (const tab of [page, guest])
     await tab.getByRole("button", { name: "Mark ready" }).click();
-  await page.getByRole("button", { name: "Start preview" }).click();
-  await expect(guest.getByRole("list", { name: "Live scores" })).toBeVisible();
+  await page.getByRole("button", { name: "Start match" }).click();
+  await expect(guest.getByRole("list", { name: "Live scores" })).toBeVisible({
+    timeout: 15000,
+  });
   await guest.keyboard.down("KeyW");
   try {
     await expect(
@@ -163,14 +179,23 @@ test("two finalists settle once at match end and the public ranking includes bot
   }
   await expect(page.locator(".coin-award")).toContainText("+50 coins earned");
   await expect(guest.locator(".coin-award")).toContainText("+20 coins earned");
+  await expect(guest.locator(".wallet .coin-shower.incoming i")).toHaveCount(
+    12,
+  );
+  await guest.locator(".wallet").click();
+  await expect(
+    guest.getByRole("dialog", { name: "How to earn more coins" }),
+  ).toBeVisible();
+  await guest.keyboard.press("Escape");
+  await expect(guest.getByRole("dialog")).toHaveCount(0);
   await page.goto("/?open=profile");
   await expect(
     page.getByRole("main", { name: "Pilot profile" }).locator(".wallet"),
-  ).toHaveAccessibleName("1070 coins");
+  ).toHaveAccessibleName("1050 coins");
   await page.goto("/leaderboard");
   await expect(page.locator(".my-standing")).toHaveCount(1);
   await expect(page.locator(".my-standing")).toContainText("You");
-  await expect(page.locator(".my-standing")).toContainText("70 coins");
+  await expect(page.locator(".my-standing")).toContainText("50 coins");
   const outsider = await browser.newContext({ baseURL });
   try {
     const board = await outsider.newPage();
@@ -179,7 +204,7 @@ test("two finalists settle once at match end and the public ranking includes bot
       board
         .getByRole("listitem")
         .filter({ hasText: "Test Pilot" })
-        .getByText("70 coins", { exact: true })
+        .getByText("50 coins", { exact: true })
         .first(),
     ).toBeVisible();
   } finally {
@@ -270,4 +295,60 @@ test("locker and standings share the canvas, controls and game navigation", asyn
   await expect(
     page.getByRole("heading", { name: "Choose your flight" }),
   ).toBeVisible();
+});
+
+test("a pilot can edit their username and keep it after reloading", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto("/profile");
+  const fields = page.locator(".locker-record");
+  const edit = fields.getByRole("button", { name: "Edit username" });
+  await edit.click();
+  const input = fields.getByRole("textbox", { name: "Username" });
+  const hint = fields.getByText(
+    "Use 3–20 characters with letters, numbers, and up to one hyphen.",
+  );
+  await expect(hint).toBeHidden();
+  await input.fill("AB");
+  await page.getByRole("button", { name: "Save username" }).click();
+  await expect(hint).toBeVisible();
+  await expect(input).toHaveAttribute("maxlength", "20");
+  await input.fill("Two--Dashes");
+  await page.getByRole("button", { name: "Save username" }).click();
+  await expect(hint).toBeVisible();
+  expect(
+    await input.evaluate(
+      (el) => (el as HTMLInputElement).validity.patternMismatch,
+    ),
+  ).toBe(true);
+  await input.press("Escape");
+  await expect(
+    page.getByRole("heading", { name: "Test Pilot", exact: true }),
+  ).toBeVisible();
+  await edit.click();
+  await expect(hint).toBeHidden();
+  await input.fill("Patang-42");
+  await page.getByRole("button", { name: "Save username" }).click();
+  const name = page.getByRole("heading", { name: "Patang-42", exact: true });
+  await expect(name).toBeVisible();
+  await page.reload();
+  await expect(name).toBeVisible();
+  const guest = await browser.newContext({
+    baseURL,
+    storageState: { cookies: [], origins: [] },
+  });
+  try {
+    const tab = await guest.newPage();
+    await tab.goto("/profile");
+    await expect(
+      tab.getByRole("heading", { name: "Guest pilot", exact: true }),
+    ).toBeVisible();
+    await expect(
+      tab.getByRole("button", { name: "Edit username" }),
+    ).toHaveCount(0);
+  } finally {
+    await guest.close();
+  }
 });

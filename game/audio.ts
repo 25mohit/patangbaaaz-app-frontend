@@ -1,4 +1,11 @@
 import type { Settings } from "./profile";
+export type LobbySound = "join" | "leave" | "ready" | "unready";
+const lobbyNotes = {
+  join: [660, 880],
+  leave: [466, 294],
+  ready: [740, 988],
+  unready: [587, 440],
+};
 function instrumental(ctx: AudioContext) {
   const rate = 22050,
     beat = 0.39,
@@ -56,6 +63,7 @@ class Sound {
   private windLevel?: GainNode;
   private settings: Settings = { muted: false, music: 0.45, effects: 0.65 };
   private flying = false;
+  private nextLobbySound = 0;
   unlock = () => {
     if (!this.ctx) {
       const ctx = new AudioContext();
@@ -89,7 +97,7 @@ class Sound {
       this.configure(this.settings);
       this.flight(this.flying);
     }
-    if (this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== "running") return this.ctx.resume().catch(() => {});
   };
   configure(s: Settings) {
     this.settings = s;
@@ -129,10 +137,55 @@ class Sound {
       }
     }
   }
-  cue(kind: "reel" | "cut" | "snap" | "win" | "loss" | "draw") {
+  async lobbySounds(sounds: LobbySound[]) {
+    if (this.settings.muted || !this.settings.effects) return;
+    const received = performance.now();
+    const resumed = this.unlock();
+    const ctx = this.ctx;
+    if (resumed) await resumed;
+    // Discard old alerts if the browser only unlocks on a later interaction.
+    if (
+      !ctx ||
+      ctx !== this.ctx ||
+      ctx.state !== "running" ||
+      !this.effects ||
+      this.settings.muted ||
+      !this.settings.effects ||
+      performance.now() - received > 3000
+    )
+      return;
+    for (const sound of sounds) {
+      const [first, second] = lobbyNotes[sound];
+      const start = Math.max(ctx.currentTime + 0.015, this.nextLobbySound);
+      this.nextLobbySound = start + 0.5;
+      for (const [offset, hz, duration] of [
+        [0, first, 0.16],
+        [0.14, second, 0.3],
+      ]) {
+        const tone = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const when = start + offset;
+        tone.type = "triangle";
+        tone.frequency.setValueAtTime(hz, when);
+        gain.gain.setValueAtTime(0.001, when);
+        gain.gain.exponentialRampToValueAtTime(0.25, when + 0.012);
+        gain.gain.setValueAtTime(0.25, when + 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.001, when + duration);
+        tone.connect(gain);
+        gain.connect(this.effects);
+        tone.start(when);
+        tone.stop(when + duration);
+      }
+    }
+  }
+  cue(
+    kind: "reel" | "cut" | "snap" | "win" | "loss" | "draw" | "tick" | "launch",
+  ) {
     const ctx = this.ctx;
     if (!ctx || !this.effects || ctx.state !== "running") return;
     const notes = {
+      tick: [520],
+      launch: [1040],
       win: [392, 494, 587, 784],
       loss: [392, 330, 294, 196],
       draw: [330, 330],
@@ -163,6 +216,7 @@ class Sound {
     });
   }
   dispose() {
+    this.nextLobbySound = 0;
     this.track?.stop();
     this.wind?.stop();
     void this.ctx?.close();

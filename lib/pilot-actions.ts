@@ -1,7 +1,9 @@
 "use server";
 import { headers } from "next/headers";
 import { backendURL } from "./backend";
-import type { Level, Step, MatchClaim } from "../game/rewards";
+import type { Level, Step } from "../game/rewards";
+
+import type { Location } from "../game/catalog";
 
 interface Wallet {
   id: string;
@@ -41,50 +43,14 @@ async function pilot<T>(path: string, data?: unknown): Promise<T> {
 export async function myPilot() {
   return pilot<Wallet>("wallet");
 }
+export async function updateUsername(username: string) {
+  return pilot<Wallet>("username", { username });
+}
 interface Standing {
   name: string;
   earned: number;
   rank: number;
   mine: boolean;
-}
-function sampleStandings(): Standing[] {
-  const rooftops = [
-    "Sabarmati",
-    "Johari",
-    "Maninagar",
-    "Bopal",
-    "Vastrapur",
-    "Chandpole",
-    "Navrangpura",
-    "Shahpur",
-    "Mansarovar",
-    "Sanganer",
-    "Malviya",
-    "Amer",
-  ];
-  const callsigns = [
-    "Flyer",
-    "Falcon",
-    "Glider",
-    "Ace",
-    "Kitehawk",
-    "Comet",
-    "Swift",
-    "Sparrow",
-    "Kestrel",
-    "Harrier",
-  ];
-  return callsigns.flatMap((callsign, group) =>
-    rooftops.map((rooftop, index) => {
-      const rank = group * rooftops.length + index + 1;
-      return {
-        name: rooftop + " " + callsign,
-        earned: (rooftops.length * callsigns.length + 1 - rank) * 25,
-        rank,
-        mine: rank === 8,
-      };
-    }),
-  );
 }
 interface StandingsPage {
   podium: Standing[];
@@ -94,27 +60,12 @@ interface StandingsPage {
   pageSize: number;
 }
 
-export async function leaderboard(page: number, preview: boolean) {
-  const live = await pilot<StandingsPage>("standings?page=" + page).catch(
-    () => null,
-  );
-  const samplesEnabled = process.env.NODE_ENV !== "production";
-  const sample = samplesEnabled && (preview || !live?.total);
-  const data = sample ? sampleStandings() : null;
-  if (!live && !data) return null;
-  const pageSize = live?.pageSize ?? 50;
-  const total = data?.length ?? live!.total;
-  const pages = Math.max(1, Math.ceil((total - 3) / pageSize));
-  const offset = 3 + (page - 1) * pageSize;
+export async function leaderboard(page: number) {
+  const live = await pilot<StandingsPage>("standings?page=" + page);
   return {
-    podium: data ? data.slice(0, 3) : live!.podium,
-    field: data ? data.slice(offset, offset + pageSize) : live!.field,
-    own: data ? data.find((pilot) => pilot.mine) : live!.own,
-    liveAvailable: live !== null,
-    sample,
-    canPreview: samplesEnabled && !!live?.total,
+    ...live,
     page,
-    pages,
+    pages: Math.max(1, Math.ceil((live.total - 3) / live.pageSize)),
   };
 }
 export async function completeProfileStep(step: Step, value: string) {
@@ -123,15 +74,14 @@ export async function completeProfileStep(step: Step, value: string) {
     { step, value },
   );
 }
-export async function beginRound(
-  id: string,
-  kind: "duel" | "multi",
-  level: Level = "easy",
-) {
-  await pilot("begin-round", { id, kind, level });
+export async function beginDuel(id: string, level: Level, location: Location) {
+  await pilot("begin-round", { id, level, location });
 }
-export async function settleRound(claim: MatchClaim) {
-  return pilot<{ pilot: Wallet; amount: number }>("settle-round", claim);
+export async function settleDuel(id: string, inputs: string) {
+  return pilot<{ pilot: Wallet; amount: number }>("settle-round", {
+    id,
+    inputs,
+  });
 }
 export async function buyGear(id: string) {
   return pilot<Wallet>("buy-gear", { id });

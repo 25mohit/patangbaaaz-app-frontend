@@ -1,31 +1,44 @@
-import { test as base, expect } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Browser,
+  type APIRequestContext,
+} from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 export { expect };
 export type { Page } from "@playwright/test";
-// Wallets persist on the account, so each browser test gets its own pilot.
+async function register(api: APIRequestContext, baseURL: string, name: string) {
+  const result = await api.post("/api/auth/sign-up/email", {
+    headers: { origin: baseURL },
+    data: {
+      name,
+      email: "pilot-" + randomUUID() + "@example.test",
+      password: randomUUID(),
+    },
+  });
+  expect(
+    result.ok(),
+    "Register isolated test pilot (HTTP " + result.status() + ")",
+  ).toBe(true);
+}
+export async function newPilotPage(
+  browser: Browser,
+  baseURL: string,
+  name: string,
+) {
+  const context = await browser.newContext({
+    baseURL,
+    storageState: { cookies: [], origins: [] },
+  });
+  await register(context.request, baseURL, name);
+  return context.newPage();
+}
 export const test = base.extend({
   storageState: async ({ playwright, baseURL }, provide) => {
-    const api = await playwright.request.newContext({
-      baseURL,
-      extraHTTPHeaders: { origin: baseURL! },
-    });
+    const api = await playwright.request.newContext({ baseURL });
     try {
-      const data = {
-        name: "Test Pilot",
-        email: "pilot-" + randomUUID() + "@example.test",
-        password: randomUUID(),
-      };
-      let result = await api.post("/api/auth/sign-up/email", { data });
-      for (let retry = 0; result.status() === 429 && retry < 3; retry++) {
-        const delay = Number(result.headers()["retry-after"]) || 10;
-        await new Promise((resolve) => setTimeout(resolve, (delay + 1) * 1000));
-        result = await api.post("/api/auth/sign-up/email", { data });
-      }
-      expect(
-        result.ok(),
-        "Register test pilot (HTTP " + result.status() + ")",
-      ).toBe(true);
+      await register(api, baseURL!, "Test Pilot");
       await provide(await api.storageState());
     } finally {
       await api.dispose();

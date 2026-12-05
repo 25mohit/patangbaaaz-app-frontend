@@ -1,10 +1,118 @@
 import Link from "next/link";
-import { Award, Coins, Shirt, Disc3, Diamond } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { updateUsername } from "../lib/pilot-actions";
+import { Award, Coins, Shirt, Disc3, Diamond, Pencil } from "lucide-react";
 import { outfits, itemById, type Location } from "../game/catalog";
 import type { Profile } from "../game/profile";
 import { Turntable } from "./Turntable";
 import { ArtPreview } from "./PlayerSettings";
 import { PilotProfile, type Wallet } from "./PilotAccount";
+
+function UsernameField({
+  name,
+  accept,
+}: {
+  name: string;
+  accept: (wallet: Wallet) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const editButton = useRef<HTMLButtonElement>(null);
+  function close() {
+    setDraft(null);
+    setError("");
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (draft === null || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      accept(await updateUsername(draft));
+      close();
+    } catch {
+      setError("Could not save your username. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  if (draft !== null)
+    return (
+      <form
+        className="username-form profile-step"
+        onSubmit={save}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!saving) close();
+          }
+        }}
+      >
+        <label>
+          Username
+          <input
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="none"
+            name="username"
+            required
+            minLength={3}
+            maxLength={20}
+            pattern="(?=.{3,20}$)[A-Za-z0-9]*-?[A-Za-z0-9]*"
+            aria-describedby={error ? "username-error" : undefined}
+            onInvalid={(e) => {
+              e.preventDefault();
+              e.currentTarget.focus();
+              setError(
+                "Use 3–20 characters with letters, numbers, and up to one hyphen.",
+              );
+            }}
+            value={draft}
+            disabled={saving}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setError("");
+            }}
+          />
+        </label>
+        {error && <small id="username-error" role="alert">{error}</small>}
+        <div className="actions">
+          <button className="primary" disabled={saving}>
+            {saving ? "Saving…" : "Save username"}
+          </button>
+          <button
+            className="outline"
+            type="button"
+            onClick={close}
+            disabled={saving}
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    );
+  return (
+    <div className="username-row">
+      <div>
+        <strong>Username</strong>
+        <p>{name}</p>
+      </div>
+      <button
+        type="button"
+        className="outline"
+        ref={editButton}
+        aria-label="Edit username"
+        onClick={() => setDraft(name)}
+      >
+        <Pencil size={16} aria-hidden="true" /> Edit
+      </button>
+    </div>
+  );
+}
 
 export function PilotLocker({
   profile,
@@ -86,6 +194,11 @@ export function PilotLocker({
           </div>
         </dl>
         <div className="locker-missions">
+          {user && wallet && (
+            <div className="locker-username">
+              <UsernameField name={wallet.name} accept={accept} />
+            </div>
+          )}
           <header>
             <h2>Profile rewards</h2>
             {wallet && <span>{completed} / 3 claimed</span>}

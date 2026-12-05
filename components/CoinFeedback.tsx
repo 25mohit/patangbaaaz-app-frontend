@@ -2,7 +2,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { welcomeCoins } from "../game/rewards";
 
-export function CoinFlight({ outgoing = false }: { outgoing?: boolean }) {
+function CoinFlight({ outgoing = false }: { outgoing?: boolean }) {
   return (
     <span
       className={"coin-shower " + (outgoing ? "outgoing" : "incoming")}
@@ -14,7 +14,7 @@ export function CoinFlight({ outgoing = false }: { outgoing?: boolean }) {
           style={
             {
               "--dx": (((i * 7) % 12) - 5.5) * 10 + "px",
-              "--dy": (outgoing ? -1 : 1) * (72 + (i % 4) * 14) + "px",
+              "--dy": 72 + (i % 4) * 14 + "px",
               "--delay": i * 62 + "ms",
             } as CSSProperties
           }
@@ -28,13 +28,17 @@ export function CoinFlight({ outgoing = false }: { outgoing?: boolean }) {
 
 // Keep the authoritative balance available to assistive technology while the
 // visual counter follows the coins into the wallet.
-export function WalletBalance({
+function WalletBalance({
   coins,
   welcome,
 }: {
   coins: number;
   welcome: boolean;
 }) {
+  const [transfer, setTransfer] = useState({ balance: coins, delta: 0 });
+  if (coins !== transfer.balance) {
+    setTransfer({ balance: coins, delta: coins - transfer.balance });
+  }
   const [count, setCount] = useState(0);
   useEffect(() => {
     if (!welcome) return;
@@ -55,14 +59,35 @@ export function WalletBalance({
     <>
       <span className="coin" aria-hidden="true">
         ◆
+        {(transfer.delta !== 0 || welcome) && (
+          <CoinFlight key={coins} outgoing={transfer.delta < 0} />
+        )}
       </span>
       {welcome ? Math.max(0, coins - welcomeCoins + count) : coins}
-      {welcome && (
-        <>
-          <CoinFlight />
-          <span className="welcome-grant">+1,000 welcome coins</span>
-        </>
-      )}
+      {welcome && <span className="welcome-grant">+1,000 welcome coins</span>}
     </>
+  );
+}
+
+export function WalletButton({
+  coins,
+  welcome,
+  onEarnCoins,
+}: {
+  coins: number | null;
+  welcome: boolean;
+  onEarnCoins: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="wallet"
+      aria-label={coins === null ? "Coin balance loading" : coins + " coins"}
+      title="How to earn more coins"
+      aria-haspopup="dialog"
+      onClick={onEarnCoins}
+    >
+      {coins === null ? "…" : <WalletBalance coins={coins} welcome={welcome} />}
+    </button>
   );
 }

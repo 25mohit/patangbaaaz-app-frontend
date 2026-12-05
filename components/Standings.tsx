@@ -10,13 +10,14 @@ function pageNumbers(current: number, total: number) {
 }
 
 export function Standings({ signedIn }: { signedIn: boolean }) {
-  const [board, setBoard] = useState<Awaited<ReturnType<typeof leaderboard>>>();
-  const [preview, setPreview] = useState(false);
+  const [board, setBoard] = useState<Awaited<
+    ReturnType<typeof leaderboard>
+  > | null>();
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    leaderboard(page, preview)
+    leaderboard(page)
       .then((data) => {
         if (!active) return;
         if (data && page > data.pages) setPage(data.pages);
@@ -28,7 +29,7 @@ export function Standings({ signedIn }: { signedIn: boolean }) {
     return () => {
       active = false;
     };
-  }, [attempt, page, preview, signedIn]);
+  }, [attempt, page, signedIn]);
   if (board === undefined) return <p role="status">Loading standings…</p>;
   if (!board)
     return (
@@ -51,19 +52,6 @@ export function Standings({ signedIn }: { signedIn: boolean }) {
     <div className="competition">
       <div className="competition-summary">
         <p>Ranked by coins earned in completed matches.</p>
-        {board.canPreview && (
-          <button
-            className="outline"
-            aria-pressed={preview}
-            onClick={() => {
-              setPreview(!preview);
-              setPage(1);
-            }}
-          >
-            Sample standings
-          </button>
-        )}
-        {board.sample && <span>Local preview · Sample standings</span>}
       </div>
       <div className={field.length ? "standings-columns" : undefined}>
         <div className="standings-trophies">
@@ -108,7 +96,6 @@ export function Standings({ signedIn }: { signedIn: boolean }) {
               <h2 id="personal-standing-title">Your standing</h2>
               {own ? (
                 <p>
-                  {board.sample && "Sample pilot · "}
                   {own.name} · {own.earned.toLocaleString()} coins earned
                 </p>
               ) : !signedIn ? (
@@ -116,14 +103,10 @@ export function Standings({ signedIn }: { signedIn: boolean }) {
                   Log in to see your rank
                 </Link>
               ) : (
-                <p>
-                  {board.liveAvailable
-                    ? "Earn coins in a match to join the standings."
-                    : "Your live rank is unavailable."}
-                </p>
+                <p>Earn coins in a match to join the standings.</p>
               )}
             </div>
-            {(own || (signedIn && board.liveAvailable)) && (
+            {(own || signedIn) && (
               <strong>
                 {own ? "#" + own.rank.toLocaleString() : "Unranked"}
               </strong>
@@ -137,7 +120,7 @@ export function Standings({ signedIn }: { signedIn: boolean }) {
           >
             <div
               className="standings-scroll"
-              key={board.page + "-" + board.sample}
+              key={board.page}
               tabIndex={0}
               role="region"
               aria-label="Ranked pilots"

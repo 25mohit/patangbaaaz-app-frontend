@@ -116,20 +116,23 @@ export function AuthScreen({
             {signup ? "Sign up" : "Log in"} <ArrowRight />
           </button>
         </form>
-        <div className="auth-divider">or</div>
-        {(["google", "github"] as const).map((p) => (
-          <button
-            key={p}
-            type="button"
-            className="outline auth-provider"
-            disabled={busy || !providers[p]}
-            onClick={() => social(p)}
-          >
-            {p === "github" ? <Github /> : <b aria-hidden="true">G</b>}
-            Continue with {p === "google" ? "Google" : "GitHub"}
-            {!providers[p] && <small>Unavailable</small>}
-          </button>
-        ))}
+        {Object.values(providers).some(Boolean) && (
+          <div className="auth-divider">or</div>
+        )}
+        {(["google", "github"] as const)
+          .filter((p) => providers[p])
+          .map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="outline auth-provider"
+              disabled={busy}
+              onClick={() => social(p)}
+            >
+              {p === "github" ? <Github /> : <b aria-hidden="true">G</b>}
+              Continue with {p === "google" ? "Google" : "GitHub"}
+            </button>
+          ))}
         {error && <p role="alert">{error}</p>}
         <p className="auth-switch">
           {signup ? "Already have an account?" : "New to PATANGBAAAZ?"}{" "}

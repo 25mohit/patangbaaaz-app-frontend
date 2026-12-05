@@ -169,7 +169,7 @@ export function Atlas({
             </fieldset>
           )}
           <button className="gold-button" onClick={launch}>
-            {mode === "preview" ? "Open local preview" : "Launch flight"}
+            {mode === "preview" ? "Open multiplayer" : "Launch flight"}
             <ArrowRight />
           </button>
         </div>

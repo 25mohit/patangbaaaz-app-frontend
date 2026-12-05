@@ -1,7 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { audio } from "../game/audio";
-import { CoinFlight } from "./CoinFeedback";
 import { Coins } from "lucide-react";
 import { completeProfileStep, myPilot } from "../lib/pilot-actions";
 import { duelPrizes, stepCoins, type Step } from "../game/rewards";
@@ -70,7 +69,6 @@ export function CoinAward({ amount }: { amount: number }) {
   return (
     <div className="reward coin-award" role="status">
       <Coins /> +{amount} coins earned
-      {amount > 0 && <CoinFlight />}
     </div>
   );
 }

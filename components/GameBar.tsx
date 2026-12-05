@@ -7,7 +7,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { WalletBalance } from "./CoinFeedback";
+import { WalletButton } from "./CoinFeedback";
 
 interface GameBarProps {
   children: ReactNode;
@@ -55,22 +55,11 @@ export function GameBar({
             <Menu />
           </button>
         )}
-        <button
-          type="button"
-          className="wallet"
-          aria-label={
-            coins === null ? "Coin balance loading" : coins + " coins"
-          }
-          title="How to earn more coins"
-          aria-haspopup="dialog"
-          onClick={onEarnCoins}
-        >
-          {coins === null ? (
-            "…"
-          ) : (
-            <WalletBalance coins={coins} welcome={welcome} />
-          )}
-        </button>
+        <WalletButton
+          coins={coins}
+          welcome={welcome}
+          onEarnCoins={onEarnCoins}
+        />
         <button
           className="icon sound"
           onClick={onMute}

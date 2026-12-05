@@ -39,10 +39,10 @@ async function setup(
   await p.locator(".mode-option").filter({ hasText: mode }).click();
   await button(
     p,
-    mode === "Multiplayer" ? "Open local preview" : "Launch flight",
+    mode === "Multiplayer" ? "Open multiplayer" : "Launch flight",
   ).click();
 }
-test("desktop journey, reward, equipment and local rooms", async ({
+test("desktop journey, reward, equipment and online rooms", async ({
   page: p,
 }, info) => {
   const errors: string[] = [];
@@ -95,7 +95,7 @@ test("desktop journey, reward, equipment and local rooms", async ({
   await button(p, "Next item").click();
   const card = p.locator("article").filter({ hasText: "Peacock Blue" });
   await card.getByRole("button", { name: "Buy · 10 coins" }).click();
-  await expect(card.locator("button .coin-shower.outgoing i")).toHaveCount(12);
+  await expect(p.locator(".wallet .coin-shower.outgoing i")).toHaveCount(12);
   await card.getByRole("button", { name: "Equip", exact: true }).click();
   await p.reload();
   await button(p, "Kite shop").click();
@@ -116,14 +116,9 @@ test("desktop journey, reward, equipment and local rooms", async ({
   await button(p, "Continue").click();
   await setup(p, "Multiplayer");
   await button(p, "Create room").click();
-  await button(p, "Fill empty seats with simulated pilots").click();
-  await expect(button(p, "Start preview")).toBeDisabled();
-  await button(p, "Mark ready").click();
-  await button(p, "Start preview").click();
-  await expect(
-    p.getByRole("region", { name: "Multiplayer preview" }),
-  ).toBeVisible();
-  await leave(p);
+  await expect(button(p, "Start match")).toBeDisabled();
+  await button(p, "Choose your flight").click();
+  await button(p, "Leave room").click();
   await expect(button(p, "Unmute sound")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -311,6 +306,77 @@ test("fullscreen controls and the exit confirmation work independently", async (
     page.getByRole("heading", { name: "Choose your flight" }),
   ).toBeVisible();
 });
+
+test("browser leave warning preserves a room when a tab close is cancelled", async ({
+  page,
+}) => {
+  await page.goto("/leaderboard");
+  await page.goto("/?open=atlas&city=jaipur&area=raja-park&mode=preview");
+  await button(page, "Open multiplayer").click();
+  await button(page, "Create room").click();
+  const code = await page.locator(".room-token").innerText();
+  const prompt = page.waitForEvent("dialog", { timeout: 5000 });
+  await page.close({ runBeforeUnload: true });
+  const dialog = await prompt;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await expect(page.locator(".room-token")).toHaveText(code);
+  const backPrompt = page.waitForEvent("dialog", { timeout: 5000 });
+  await page.evaluate(() => history.back());
+  const backDialog = await backPrompt;
+  expect(backDialog.type()).toBe("beforeunload");
+  await backDialog.dismiss();
+  await expect(page.locator(".room-token")).toHaveText(code);
+  await button(page, "Choose your flight").click();
+  await button(page, "Leave room").click();
+  await expect(
+    page.getByRole("heading", { name: "Choose your flight" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(button(page, "Play now")).toBeVisible();
+});
+
+for (const legacy of [false, true])
+  test(
+    "browser leave warning preserves both history directions during flight " +
+      (legacy ? "without the Navigation API" : "with the Navigation API"),
+    async ({ page }) => {
+      if (legacy)
+        await page.addInitScript(() =>
+          Reflect.deleteProperty(window, "navigation"),
+        );
+      await page.goto("/");
+      if (legacy)
+        expect(await page.evaluate(() => "navigation" in window)).toBe(false);
+      await expect(button(page, "Play now")).toBeVisible();
+      await page.evaluate(() => {
+        history.pushState({}, "", "/?flight-test");
+        history.pushState({}, "", "/profile");
+        history.back();
+      });
+      await expect(page).toHaveURL(/\?flight-test$/);
+      await setup(page, "Free Flight");
+      await button(page, "Skip guide").click();
+      const flight = page.getByRole("region", { name: "Free Flight" });
+      await expect(flight).toBeVisible();
+      for (const delta of [-1, 1, 1]) {
+        const prompt = page.waitForEvent("dialog", { timeout: 5000 });
+        await page.evaluate((step) => history.go(step), delta);
+        const dialog = await prompt;
+        expect(dialog.type()).toBe("confirm");
+        await dialog.dismiss();
+        await expect(page).toHaveURL(/\?flight-test$/);
+        await expect(flight).toBeVisible();
+      }
+      const prompt = page.waitForEvent("dialog", { timeout: 5000 });
+      await page.evaluate(() => history.forward());
+      await (await prompt).accept();
+      await expect(page).toHaveURL(/\/profile$/);
+      await expect(
+        page.getByRole("heading", { name: "Pilot profile" }),
+      ).toBeVisible();
+    },
+  );
 
 test("menu exit restores the selected rooftop and allows another flight", async ({
   page,

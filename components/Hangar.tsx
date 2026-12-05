@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { CoinFlight } from "./CoinFeedback";
 import {
   ArrowRight,
   Check,
@@ -15,16 +14,15 @@ interface Props {
   profile: Profile;
   note: string;
   select: (item: ShopItem) => void;
-  act: () => Promise<boolean>;
+  act: () => Promise<void>;
 }
 export function Hangar({ guest, item, profile, note, select, act }: Props) {
   const [busy, setBusy] = useState(false);
-  const [purchased, setPurchased] = useState("");
   async function activate() {
     if (busy) return;
     setBusy(true);
     try {
-      if (await act()) setPurchased(item.id);
+      await act();
     } finally {
       setBusy(false);
     }
@@ -34,7 +32,6 @@ export function Hangar({ guest, item, profile, note, select, act }: Props) {
   const owned = profile.owned.includes(item.id),
     equipped = profile.loadout[item.kind] === item.id;
   function cycle(direction: number) {
-    setPurchased("");
     select(group[(index + direction + group.length) % group.length]);
   }
   return (
@@ -51,7 +48,6 @@ export function Hangar({ guest, item, profile, note, select, act }: Props) {
               key={k}
               aria-pressed={k === item.kind}
               onClick={() => {
-                setPurchased("");
                 select(items.find((i) => i.id === profile.loadout[k])!);
               }}
             >
@@ -118,7 +114,6 @@ export function Hangar({ guest, item, profile, note, select, act }: Props) {
             ) : (
               "Need " + (item.price - profile.coins) + " more coins"
             )}
-            {purchased === item.id && <CoinFlight outgoing />}
           </button>
         </article>
         <p className="gear-foot" role="status">

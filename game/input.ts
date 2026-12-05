@@ -7,17 +7,20 @@ export const bindings = {
 };
 export type Control = keyof typeof bindings;
 export class FlightControls {
+  constructor(private readonly onChange?: (value: FlightInput) => void) {}
   private keys = new Set<string>();
   private touches = new Map<number, Control>();
   press = (id: number, action: Control) => {
     this.touches.set(id, action);
+    this.onChange?.(this.read());
   };
   release = (id: number) => {
-    this.touches.delete(id);
+    if (this.touches.delete(id)) this.onChange?.(this.read());
   };
   clear = () => {
     this.keys.clear();
     this.touches.clear();
+    this.onChange?.(this.read());
   };
   read(): FlightInput {
     const active = (c: Control) =>
@@ -35,10 +38,15 @@ export class FlightControls {
     const down = (e: KeyboardEvent) => {
       if (all.includes(e.code) && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
-        this.keys.add(e.code);
+        if (!this.keys.has(e.code)) {
+          this.keys.add(e.code);
+          this.onChange?.(this.read());
+        }
       }
     };
-    const up = (e: KeyboardEvent) => this.keys.delete(e.code);
+    const up = (e: KeyboardEvent) => {
+      if (this.keys.delete(e.code)) this.onChange?.(this.read());
+    };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", this.clear);

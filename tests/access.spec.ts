@@ -163,10 +163,10 @@ test("sign-up and login restore the requested feature and logout restores guest 
     password = randomUUID();
   await expect(
     page.getByRole("button", { name: /Continue with Google/ }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /Continue with GitHub/ }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await button("Sign up").click();
@@ -291,24 +291,6 @@ test("profile and leaderboard content have balanced side margins", async ({
     await page.goto(path);
     const body = page.locator(content);
     await expect(body).toBeVisible();
-    const sample = body.getByRole("button", { name: "Sample standings" });
-    if (await sample.count()) {
-      await sample.click();
-      await expect(
-        body.getByText("Local preview · Sample standings"),
-      ).toBeVisible();
-    }
-    if (await body.getByText("Local preview · Sample standings").count()) {
-      const card = body.getByRole("region", { name: "Your standing" });
-      const personalRow = body.locator(".standings-field .my-standing");
-      await expect(card).toContainText("Sample pilot");
-      await expect(card).toContainText(
-        await personalRow.locator(".standing-number").innerText(),
-      );
-      await expect(card).toContainText(
-        await personalRow.locator("strong").innerText(),
-      );
-    }
     for (const width of [390, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       const margins = await body.evaluate((el) => {
