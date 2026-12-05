@@ -1,4 +1,5 @@
 "use client";
+import { frameSample } from "./useSectionVisit";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -106,9 +107,11 @@ export default function Flight({
       controls.clear();
     };
     document.addEventListener("visibilitychange", visibility);
+    const sample = frameSample(spec.mode);
     function tick(now: number) {
       if (!last) last = now;
       if (!paused && !document.hidden) {
+        sample.tick(now);
         accumulator += Math.min(
           (now - last) / 1000,
           timed(spec.mode) ? 90 : 0.25,
@@ -149,6 +152,7 @@ export default function Flight({
     frame = requestAnimationFrame(tick);
     return () => {
       live = false;
+      sample.close();
       cancelAnimationFrame(frame);
       observer.disconnect();
       unbind();

@@ -1,3 +1,4 @@
+import { useSectionVisit } from "./useSectionVisit";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -170,6 +171,7 @@ export function PlayerSettings({
   mute: () => void;
 }) {
   const [category, setCategory] = useState<Category>("Avatar");
+  useSectionVisit("settings-" + category);
   const [previews, setPreviews] = useState<Partial<Record<Category, Look>>>({});
   const showroom = useRef<HTMLDivElement>(null);
   const previewStage = useRef<HTMLElement>(null);

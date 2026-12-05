@@ -1,4 +1,5 @@
 "use client";
+import { useSectionVisit } from "./useSectionVisit";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Github } from "lucide-react";
@@ -16,6 +17,7 @@ export function AuthScreen({
   query: string;
   providerError: boolean;
 }) {
+  useSectionVisit(signup ? "signup" : "login");
   const [error, setError] = useState(
     providerError
       ? "Provider sign-in did not finish. Try again or use email."

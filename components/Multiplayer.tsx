@@ -1,4 +1,5 @@
 "use client";
+import { frameSample, useSectionVisit } from "./useSectionVisit";
 import {
   useEffect,
   useRef,
@@ -45,12 +46,14 @@ function Sky({ client }: { client: OnlineRoom }) {
     let received = 0,
       elapsed = 0,
       lastFrame = 0;
+    const sample = frameSample("multi");
     const poses = new Map<string, { kite: Flyer; dx: number; dy: number }>();
     function draw(now: number) {
       frame = requestAnimationFrame(draw);
       const room = client.snapshot().room;
       const match = room?.match;
       if (!match || !room) return;
+      if (!match.finished) sample.tick(now);
       if (match !== last) {
         const continuous =
           last?.id === match.id &&
@@ -147,6 +150,7 @@ function Sky({ client }: { client: OnlineRoom }) {
     });
     observer.observe(el);
     return () => {
+      sample.close();
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
@@ -400,6 +404,22 @@ export function Multiplayer({
   }
   const [leaveError, setLeaveError] = useState("");
   const inFlight = !!match && !done;
+  useSectionVisit(
+    earnOpen
+      ? "earnCoins"
+      : confirm
+        ? "leave"
+        : !room
+          ? "multi-entry"
+          : done
+            ? "multi-results"
+            : match
+              ? "multi-flight"
+              : startsAt
+                ? "multi-countdown"
+                : "multi-lobby",
+    venue,
+  );
   const lobby = room && !match && !startsAt ? room : null;
   return (
     <main

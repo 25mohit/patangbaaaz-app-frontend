@@ -1,4 +1,5 @@
 "use client";
+import { localFlight, useSectionVisit } from "./useSectionVisit";
 import {
   useCallback,
   useEffect,
@@ -392,6 +393,7 @@ export default function League({
         return step(input, dt);
       };
     }
+    if (m !== "duel" || !signedIn) localFlight(spec, "started");
     setSession({ spec, transport });
     setDialog(null);
     setScreen("flight");
@@ -414,6 +416,12 @@ export default function League({
     } else prepare(loc);
   }
   function finishGuide(complete: boolean) {
+    if (session?.spec.mode === "guide")
+      localFlight(
+        session.spec,
+        complete ? "finished" : "left",
+        session.transport.snapshot(),
+      );
     profiles.update((p) =>
       p.guide === "complete"
         ? p
@@ -461,6 +469,7 @@ export default function League({
   );
   const finish = useCallback(
     (s: MatchState) => {
+      if (!signedIn) localFlight(s.spec, "finished", s);
       void payDuel(s);
       audio.cue(
         s.scores[0] > s.scores[1]
@@ -473,7 +482,7 @@ export default function League({
       setScreen("result");
       setDialog(null);
     },
-    [payDuel],
+    [payDuel, signedIn],
   );
   const guideReplay = () => {
     if (screen === "flight" && spec?.mode === "guide") {
@@ -508,6 +517,20 @@ export default function League({
         : screen === "flight"
           ? "title"
           : screen;
+  useSectionVisit(
+    starting || dialog === "settings" || dialog === "room"
+      ? null
+      : (dialog ??
+          section ??
+          (screen === "flight"
+            ? spec?.mode === "guide"
+              ? "guide-flight"
+              : (spec?.mode ?? null)
+            : screen === "atlas"
+              ? scene
+              : screen)),
+    !dialog && !section && screen === "flight" ? spec?.location : undefined,
+  );
   const inMap = scene === "cities" || scene === "areas";
   const selectedItem = itemById(
     screen === "shop" ? shopId : profile.loadout.kite,
@@ -1030,6 +1053,8 @@ export default function League({
             <button
               className="outline"
               onClick={() => {
+                if (session && (spec.mode !== "duel" || !signedIn))
+                  localFlight(spec, "left", session.transport.snapshot());
                 const destinationSection =
                   leaveTo === "profile" || leaveTo === "leaderboard";
                 if (leaveTo === "atlas" || destinationSection) {

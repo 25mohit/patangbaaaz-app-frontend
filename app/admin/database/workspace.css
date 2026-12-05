@@ -1,0 +1,199 @@
+.db-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.db-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  min-height: 56px;
+  padding: 8px clamp(16px, 2.5vw, 38px);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.db-header > svg {
+  color: var(--pine);
+}
+.db-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.db-header a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 14px;
+  text-decoration: none;
+}
+.db-header a:hover {
+  background: var(--wash);
+}
+.db-panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(210px, 19vw, 284px) minmax(0, 1fr);
+  background: white;
+}
+.db-detail {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+.db-panes > .db-detail {
+  padding: 0 clamp(16px, 2.6vw, 40px) 32px;
+}
+.db-detail .ops-title {
+  margin: 24px 0 16px;
+}
+.db-detail h1 {
+  font-size: clamp(27px, 2.4vw, 36px);
+}
+.db-entry {
+  margin: 24px 0;
+}
+.ops-tree {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 20px 12px 10px;
+  background: #f4f7f5;
+  border-right: 1px solid var(--line);
+}
+.ops-tree-heading,
+.ops-tree-search,
+.ops-tree-list a,
+.ops-tree-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ops-tree-heading {
+  justify-content: space-between;
+  margin: 0 5px 12px;
+  font-weight: 700;
+}
+.ops-tree-heading span + span {
+  font-size: 12px;
+  background: #e4ebe6;
+  color: var(--muted);
+  padding: 1px 7px;
+  border-radius: 10px;
+}
+.ops-tree-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ops-tree-search {
+  flex: none;
+  background: white;
+  color: var(--muted);
+  border: 1px solid #b9c9c0;
+  border-radius: 5px;
+  margin: 0 3px 10px;
+  padding: 0 8px;
+}
+.ops .ops-tree-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  padding: 7px 0;
+}
+.ops-tree-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 2px;
+}
+.ops-tree-list a {
+  padding: 7px 10px;
+  border-radius: 5px;
+  font-size: 14px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ops-tree-list a:hover {
+  background: #e6ede8;
+}
+.ops-tree-list a[aria-current] {
+  color: #114c39;
+  background: #dceee2;
+  font-weight: 700;
+  box-shadow: inset 3px 0 var(--pine);
+}
+.ops-tree svg {
+  width: 15px;
+  height: 15px;
+}
+.ops-tree-list p {
+  font-size: 14px;
+  margin: 8px;
+}
+.ops-tree-toggle {
+  display: none;
+}
+@media (max-width: 700px) {
+  .db-panes {
+    display: flex;
+    flex-direction: column;
+  }
+  .db-header {
+    padding-inline: 14px;
+    min-height: 46px;
+  }
+  .ops-tree {
+    padding: 0 10px;
+    max-height: 42dvh;
+    flex: none;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ops-tree-heading,
+  .ops-tree-panel {
+    display: none;
+  }
+  .ops-tree-toggle {
+    display: flex;
+    padding: 10px 4px;
+    width: 100%;
+    text-align: left;
+  }
+  .ops-tree-toggle small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .ops-tree-toggle svg:last-child {
+    margin-left: auto;
+  }
+  .ops-tree.is-open .ops-tree-panel {
+    display: flex;
+    padding-bottom: 6px;
+  }
+  .ops-tree.is-open .ops-tree-toggle svg:last-child {
+    transform: rotate(180deg);
+  }
+  .db-panes > .db-detail {
+    flex: 1;
+    padding-inline: 14px;
+  }
+}

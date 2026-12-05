@@ -1,0 +1,293 @@
+.dx {
+  --edge: var(--line);
+  --wash: #e4f2e9;
+  --pine: #146047;
+  color: var(--ink);
+}
+.dx code,
+.dx pre,
+.dx-fields,
+.dx-query input,
+.dx-editor textarea {
+  font:
+    13px/1.65 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+}
+.dx button,
+.dx-doc header,
+.dx-doc header > span,
+.dx-doc header > div,
+.dx-actions,
+.dx-tools,
+.dx-switch,
+.dx-pagination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dx button {
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 5px 9px;
+  font: inherit;
+}
+.dx-tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.dx-tabs a {
+  padding: 3px 2px 11px;
+  text-decoration: none;
+  color: var(--muted);
+}
+.dx-tabs a[aria-current] {
+  color: var(--pine);
+  box-shadow: inset 0 -3px var(--pine);
+  font-weight: 700;
+}
+.dx-empty,
+.dx-caption {
+  color: var(--muted);
+  margin: 12px 0;
+}
+.dx-empty {
+  padding: 12px;
+  background: var(--ground);
+  border-radius: 5px;
+}
+.dx-query {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #acbdb3;
+  border-radius: 7px;
+  background: #f7faf7;
+}
+.dx-query > label {
+  font-weight: 700;
+}
+.dx-query input,
+.dx-editor textarea {
+  background: #fff;
+  color: #1b4039;
+  border: 1px solid #aabeb3;
+  border-radius: 4px;
+  padding: 6px 10px;
+}
+.dx-query > input {
+  flex: 1;
+  min-width: 130px;
+}
+.dx-primary,
+.dx button.dx-primary {
+  background: var(--pine);
+  color: #fff;
+  font-weight: 700;
+}
+.dx .dx-secondary {
+  background: white;
+  border-color: #a9bcb1;
+}
+.dx-options {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+}
+.dx-options label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dx-options input {
+  flex: 1;
+  min-width: 0;
+}
+.dx-options small {
+  color: var(--muted);
+}
+.dx-tools {
+  justify-content: space-between;
+  padding: 14px 0;
+  flex-wrap: wrap;
+}
+.dx-switch {
+  gap: 0;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+}
+.dx-switch button[aria-pressed="true"] {
+  background: var(--wash);
+  color: var(--pine);
+  font-weight: 700;
+}
+.dx-pagination {
+  gap: 2px;
+}
+.dx-pagination > span {
+  margin-right: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.dx-doc {
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.dx-doc header {
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  background: #f2f7f3;
+  border-bottom: 1px solid #dce7df;
+}
+.dx-doc header > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dx-doc header button {
+  font-size: 13px;
+  color: var(--muted);
+}
+.dx-doc button:hover,
+.dx-tools button:hover {
+  background: #e3eee8;
+}
+.dx-doc pre,
+.dx-fields {
+  margin: 0;
+  padding: 12px 16px;
+  max-height: 450px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.dx-field,
+.dx-field-group summary {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.dx-field b {
+  flex-shrink: 0;
+  max-width: 45%;
+}
+.dx-field > span {
+  min-width: 0;
+}
+.dx-doc header code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dx-field b:after,
+.dx-field-group b:after {
+  content: ":";
+}
+.dx-field b,
+.dx-field-group b {
+  color: #244743;
+}
+.dx-string {
+  color: #00714c;
+  white-space: pre-wrap;
+}
+.dx-typed {
+  color: #5b4195;
+}
+.dx-field-group summary {
+  display: list-item;
+  cursor: pointer;
+}
+.dx-field-group > div {
+  padding-left: 18px;
+  border-left: 1px solid var(--edge);
+}
+.dx-field-group summary span {
+  color: var(--muted);
+}
+.dx-editor {
+  padding: 16px;
+}
+.dx-editor label,
+.dx-editor textarea {
+  display: block;
+  width: 100%;
+}
+.dx-editor textarea {
+  min-height: 240px;
+  resize: vertical;
+  margin-top: 6px;
+}
+.dx-editor h3 {
+  margin-bottom: 10px;
+}
+.dx-actions {
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+.dx-doc button.dx-primary:hover {
+  background: #00573e;
+}
+.dx-doc .dx-danger,
+.dx-doc .dx-danger:hover {
+  background: #a52831;
+  color: white;
+}
+.dx-error,
+.dx-notice {
+  padding: 10px 12px;
+  border-radius: 5px;
+  margin: 8px 0;
+  background: #feecee;
+  color: #822633;
+}
+.dx-notice {
+  background: var(--wash);
+  color: var(--pine);
+}
+.dx table {
+  table-layout: fixed;
+}
+.dx td,
+.dx th {
+  border-bottom: 1px solid var(--edge);
+  text-align: left;
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.dx th {
+  background: #f2f7f3;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .dx-query > input {
+    flex: 1 1 64%;
+  }
+  .dx-doc header > span {
+    max-width: 100%;
+  }
+  .dx-doc header > div {
+    margin-left: auto;
+  }
+  .dx-doc pre,
+  .dx-fields {
+    padding: 10px;
+  }
+  .dx-tools {
+    gap: 5px;
+  }
+}
+.dx-key {
+  color: #294e58;
+  font-weight: 600;
+}

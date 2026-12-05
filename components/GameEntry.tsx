@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { clientDiagnostic } from "./useSectionVisit";
 import { authClient } from "../lib/auth-client";
 import { profiles } from "../game/profile";
 import { readEntry, type Entry } from "../game/access";
@@ -53,6 +54,7 @@ export function GameEntry({ newPilot }: { newPilot: boolean }) {
   useEffect(() => {
     let active = true,
       completed = 0;
+    const began = performance.now();
     const tasks = startupTasks();
     Promise.allSettled(
       tasks.map((task) =>
@@ -64,8 +66,12 @@ export function GameEntry({ newPilot }: { newPilot: boolean }) {
     ).then((results) => {
       if (!active) return;
       setEntry(readEntry(new URLSearchParams(window.location.search)));
-      if (results.some((result) => result.status === "rejected"))
-        setFailed(true);
+      const failed = results.some((r) => r.status === "rejected");
+      clientDiagnostic(
+        failed ? "Asset loading failed" : "Assets loaded",
+        performance.now() - began,
+      );
+      if (failed) setFailed(true);
       else ready(true);
     });
     return () => {
@@ -76,6 +82,16 @@ export function GameEntry({ newPilot }: { newPilot: boolean }) {
     if (painted && entry)
       window.history.replaceState(window.history.state, "", "/");
   }, [painted, entry]);
+  useEffect(() => {
+    const error = () => clientDiagnostic("Browser runtime error");
+    const rejection = () => clientDiagnostic("Unhandled browser rejection");
+    window.addEventListener("error", error, { once: true });
+    window.addEventListener("unhandledrejection", rejection, { once: true });
+    return () => {
+      window.removeEventListener("error", error);
+      window.removeEventListener("unhandledrejection", rejection);
+    };
+  }, []);
   const loadingPercent = progress + (!isPending ? 4 : 0);
   return (
     <>

@@ -1,4 +1,5 @@
 "use client";
+import { useSectionVisit } from "./useSectionVisit";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -13,6 +14,7 @@ export function RecoveryScreen({
   token: string;
   query: string;
 }) {
+  useSectionVisit(reset ? "reset-password" : "forgot-password");
   const [finished, setFinished] = useState(false);
   const [invalid, setInvalid] = useState(reset && !token);
   const [busy, setBusy] = useState(false);
