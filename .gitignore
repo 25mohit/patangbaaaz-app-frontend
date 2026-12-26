@@ -6,3 +6,5 @@ test-results/
 .data/
 .env
 .env.local
+.env.*
+!.env.example
