@@ -4,19 +4,19 @@ Official website: [patangbaaaz.in](https://patangbaaaz.in/).
 
 A rooftop kite game built with Next.js App Router, strict TypeScript, Canvas 2D and Web Audio. Phase 1 includes ten rooftops, a hands-on guide, Free Flight, 90-second Bot Duels, a cosmetic shop and online multiplayer for two to five pilots.
 
-## Run
+This repository contains the game frontend. The account, persistence and multiplayer backend is maintained separately and is not included under this repository's license.
 
-From the project root, with Node.js 22.20 or newer and npm installed, run the following.
+## Run locally
+
+Use Node.js 22.20 or newer and npm. From this repository's root:
 
 ```sh
-# Set MONGODB_URI in backend/.env first.
-docker compose up -d --build
-cd frontend
 npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
-Open the [local game](http://localhost:3000). One canvas fills the viewport from the title screen through flight. On supported browsers, the expand button enters device fullscreen. The game bundles its painted scenery and fonts, animates the kites and strings locally, and synthesizes its soundtrack. Guest progress stays on the device. Signed-in wallets and settings sync through the API. The opening loader prepares the scenery, fonts, 3D preview code, and local profile before showing the first painted scene. Guests can launch Free Flight and Bot Duel from Maninagar (Ahmedabad) and Johari Bazaar (Jaipur). Guests can also practice in the guide, read the flight rules, browse the shop, preview cosmetics, and adjust sound. Sign in to buy or equip gear, save cosmetic choices, fly from the remaining rooftops, or enter multiplayer.
+Open [http://localhost:3000](http://localhost:3000). Guest play is intended to keep progress on the device. Start with the guide, Free Flight or Bot Duel; verify the behavior in your local browser. Sign-in, shared wallets, leaderboards and multiplayer require a compatible backend. For backend-dependent work, configure `BACKEND_URL` to a local or explicitly authorized test API; do not use production credentials or accounts.
 
 ## Fly
 
@@ -34,18 +34,6 @@ Select Easy, Medium, or Hard before launching a Bot Duel. A win pays 25, 50, or 
 
 To play multiplayer, sign in, select a rooftop, choose **Multiplayer** and create a room. Share its six-character code with up to four other signed-in players on the same game deployment. Pilots already in the lobby hear a chime when someone joins. When everyone is ready, the host can start a shared 10-second countdown. Each number sounds a tick, and the launch tone starts the flight. Steer with A/D and adjust tension with W/S or use the touch controls. Only the cutter earns the cut reward. Self-snaps earn zero. Each successive cut pays five coins per starting pilot times the cut ordinal. The two finalists each earn ten coins per starting pilot, and the winner earns another fifteen per pilot. The backend records rewards when the match ends. The host can return the players to the lobby for a rematch.
 
-## Accounts and deployment
-
-The backend owns authentication and stores accounts, sessions, and pilot wallets in the configured MongoDB database. The Next.js server forwards same-origin requests to the backend. Signed-in pilots’ controls, sky, outfit and owned equipment selections sync across devices. Guests use a device-local wallet. An account receives the 1,000-coin welcome grant once, including accounts first opening a wallet after the upgrade.
-
-Open **Flight menu → Pilot profile** to verify an email (+100), add an international mobile number (+50), or submit a social post URL (+75). The game validates the post URL format. Each step pays once.
-
-The public **Leaderboard** is available from the main menu and at `/leaderboard`. Rankings use gameplay coins earned before purchases and exclude welcome and profile grants. The backend computes multiplayer results and verifies signed-in Bot Duels by replaying their controls. Each account has one seat per online match.
-
-Set `BACKEND_URL` on the Next.js server if the backend is somewhere other than `http://127.0.0.1:4000`. Configure Google, GitHub, email delivery and the public game origin in `backend/.env`. For per-client rate limits behind a CDN, set `TRUSTED_CLIENT_IP_HEADER` on the Next server and the same server-only `PATANG_PROXY_SECRET` on both services. The ingress must overwrite the selected header and restrict direct access to the origin. See the [backend deployment settings](../backend/README.md#security-settings-for-deployment).
-
-Players can choose **Forgot password?** at login. The emailed link works once for 30 minutes. After resetting their password, players sign in again.
-
 ## Checks
 
 ```sh
@@ -54,11 +42,10 @@ npm run lint
 npm run build
 ```
 
-Run the browser suite from this folder with a MongoDB test instance available. The runner builds and starts its own API and game, allocates a unique database, and drops it after the run.
+The integration review script (`npm run test:review`) requires the separately maintained backend, a dedicated MongoDB test instance and Playwright Chromium. It is not a standalone frontend test. Do not point it at a production database.
 
-```sh
-npx playwright install chromium
-TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm run test:review
-```
+See [integration contracts](docs/integration.md) for catalog IDs, room states, match inputs, scoring and the versioned save.
 
-[Phase 2 integration contracts](docs/integration.md) cover catalog IDs, room states, match inputs, scoring and the versioned save.
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development and review workflow. Original software and software documentation are licensed under [MIT](LICENSE). See [LICENSE-SCOPE.md](LICENSE-SCOPE.md) for exclusions, including branding and non-code media.
