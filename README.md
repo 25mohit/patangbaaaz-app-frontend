@@ -1,6 +1,6 @@
 # PATANGBAAAZ
 
-Official website: [patangbaaaz.in](https://patangbaaaz.in/).
+Official website: [patangbaaaz.in](https://patangbaaaz.in/) · [Contribute](#contributing) · [Open issues](https://github.com/25mohit/patangbaaaz-app-frontend/issues)
 
 A rooftop kite game built with Next.js App Router, strict TypeScript, Canvas 2D and Web Audio. Phase 1 includes ten rooftops, a hands-on guide, Free Flight, 90-second Bot Duels, a cosmetic shop and online multiplayer for two to five pilots.
 
@@ -48,4 +48,16 @@ See [integration contracts](docs/integration.md) for catalog IDs, room states, m
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development and review workflow. Original software and software documentation are licensed under [MIT](LICENSE). See [LICENSE-SCOPE.md](LICENSE-SCOPE.md) for exclusions, including branding and non-code media.
+First-time and experienced contributors are welcome. Start with the [open issues](https://github.com/25mohit/patangbaaaz-app-frontend/issues) and [open pull requests](https://github.com/25mohit/patangbaaaz-app-frontend/pulls) to avoid duplicating work. Issues marked **good first issue** or **help wanted** are useful starting points when available.
+
+**Where to help:** Accessible keyboard/touch controls; deterministic game-logic tests; browser compatibility and frontend-only development; isolated multiplayer UI tests.
+
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) and fork the repository from `master`.
+2. Reproduce the issue locally, or explain your proposed improvement and how to test it. For larger changes, discuss the scope first.
+3. Open a focused PR targeting `master`, with relevant tests and concise verification evidence. Note any limitations and disclose material AI assistance.
+
+If you would like to collaborate on a task, describe the part you can contribute in the relevant issue. Agree on the scope with your collaborator, credit actual shared work using GitHub's [co-author guidance](https://docs.github.com/en/pull-requests/how-tos/commit-changes/creating-a-commit-with-multiple-authors), and keep reviews constructive. Use local or authorized demo data and do not access production accounts or credentials.
+
+## License
+
+Original software and software documentation are licensed under [MIT](LICENSE). See [LICENSE-SCOPE.md](LICENSE-SCOPE.md) for exclusions, including branding and non-code media.
