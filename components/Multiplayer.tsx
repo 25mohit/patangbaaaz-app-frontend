@@ -171,7 +171,7 @@ const actions = [
   ["pull", "Pull in", ArrowUp],
   ["release", "Let out", ArrowDown],
 ] as const;
-function PilotControls({
+export function PilotControls({
   client,
   blocked,
 }: {
@@ -182,10 +182,14 @@ function PilotControls({
     () => new FlightControls((value) => client.input(value)),
   );
   useEffect(() => {
-    if (blocked) return;
+    if (blocked) {
+      controls.clear();
+      return;
+    }
     return controls.listen();
   }, [controls, blocked]);
   function press(e: React.PointerEvent<HTMLButtonElement>, action: Control) {
+    if (blocked) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     controls.press(e.pointerId, action);
@@ -198,6 +202,7 @@ function PilotControls({
           className="outline"
           key={action}
           aria-label={label}
+          disabled={blocked}
           onPointerDown={(e) => press(e, action)}
           onLostPointerCapture={(e) => controls.release(e.pointerId)}
           onPointerUp={(e) => controls.release(e.pointerId)}
