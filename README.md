@@ -43,8 +43,8 @@ npm run test:logic
 npm run build
 ```
 
-After `npm ci`, run `npm run test:logic` to check guide steps, input handling and duel rules.
-Playwright runs `tests/guide.spec.ts` and `tests/rules.spec.ts` in Node. No browser installation,
+After `npm ci`, run `npm run test:logic` to check startup recovery, guide steps, input handling and duel rules.
+Playwright runs the specs listed in `playwright.logic.config.ts` in Node. No browser installation,
 running app, backend, database or credentials are needed. Account and multiplayer scenarios
 stay in the integration suite.
 

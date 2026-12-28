@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { clientDiagnostic } from "./useSectionVisit";
 import { authClient } from "../lib/auth-client";
+import { withAssetTimeout } from "../game/assets";
 import { profiles } from "../game/profile";
 import { readEntry, type Entry } from "../game/access";
 import { imageAsset } from "./Canvas";
@@ -26,9 +27,9 @@ function startupTasks() {
   ];
   return [
     ...images.map((name) => imageAsset(name)),
-    ...fonts.map((font) => document.fonts.load(font)),
-    import("../game/showroomViewer"),
-    Promise.resolve().then(() => profiles.read()),
+    ...fonts.map((font) => withAssetTimeout(document.fonts.load(font))),
+    withAssetTimeout(import("../game/showroomViewer")),
+    withAssetTimeout(Promise.resolve().then(() => profiles.read())),
   ];
 }
 export function GameEntry({ newPilot }: { newPilot: boolean }) {
@@ -140,7 +141,15 @@ export function GameEntry({ newPilot }: { newPilot: boolean }) {
               >
                 Retry loading
               </button>
-              <button className="outline" onClick={() => ready(true)}>
+              <button
+                className="outline"
+                onClick={() => {
+                  ready(true);
+                  // ScenePainter draws the basic backdrop synchronously. Don't
+                  // wait on a second request for the same stalled image.
+                  if (!isPending && scope === accountId) firstPaint();
+                }}
+              >
                 Continue with basic scenery
               </button>
             </div>

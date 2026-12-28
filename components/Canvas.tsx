@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { withAssetTimeout } from "../game/assets";
 import { background, kite, opening, tintSky, winds } from "../game/art";
 import {
   cities,
@@ -23,22 +24,20 @@ const paintings = new Map<string, Promise<HTMLImageElement>>();
 export function imageAsset(name: string) {
   let pending = paintings.get(name);
   if (!pending) {
-    pending = new Promise<HTMLImageElement>((resolve, reject) => {
+    const load = new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image();
+      const fail = () => reject(new Error(name));
       image.onload = () => {
-        void image.decode().then(
-          () => resolve(image),
-          () => {
-            paintings.delete(name);
-            reject(new Error(name));
-          },
-        );
+        void image.decode().then(() => resolve(image), fail);
       };
-      image.onerror = () => {
-        paintings.delete(name);
-        reject(new Error(name));
-      };
+      image.onerror = fail;
       image.src = "/" + name + ".webp";
+    });
+    // Only the first outcome can evict this request. A late error from a
+    // timed-out image must not remove a newer retry from the cache.
+    pending = withAssetTimeout(load).catch((error) => {
+      paintings.delete(name);
+      throw error;
     });
     paintings.set(name, pending);
   }
