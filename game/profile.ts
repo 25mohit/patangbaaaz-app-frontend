@@ -132,6 +132,8 @@ async function syncPreferences(task: Sync) {
   task.busy = true;
   const changes = { ...task.dirty };
   let delay = 0;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch("/api/auth/pilot/preferences", {
       method: "POST",
@@ -142,6 +144,7 @@ async function syncPreferences(task: Sync) {
         changes,
       }),
       keepalive: true,
+      signal: controller.signal,
     });
     if (task !== sync) return;
     if (response.status === 400 && Object.keys(changes).length) {
@@ -180,6 +183,7 @@ async function syncPreferences(task: Sync) {
   } catch {
     delay = 5000;
   } finally {
+    clearTimeout(timeout);
     task.busy = false;
     if (task === sync && (delay || Object.keys(task.dirty).length))
       schedule(task, delay);
