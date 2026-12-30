@@ -8,6 +8,7 @@ export default defineConfig({
     "**/tests/startup.spec.ts",
     "**/tests/rules.spec.ts",
     "**/tests/pilot-controls.spec.ts",
+    "**/tests/profile-sync.spec.ts",
   ],
   reporter: "list",
 });
