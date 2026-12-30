@@ -47,11 +47,16 @@ export class FlightControls {
     const up = (e: KeyboardEvent) => {
       if (this.keys.delete(e.code)) this.onChange?.(this.read());
     };
+    const visibility = () => {
+      if (document.hidden) this.clear();
+    };
+    document.addEventListener("visibilitychange", visibility);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", this.clear);
     return () => {
       this.clear();
+      document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", this.clear);
